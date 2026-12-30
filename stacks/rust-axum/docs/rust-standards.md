@@ -33,9 +33,9 @@ Rust files use `snake_case` (required by the language) instead of the core's `ke
 
 ## 3. Errors
 
-- **No `unwrap()`, `expect()`, `panic!`, or `[i]` indexing that can go out of bounds** in code that runs in production. Exceptions: `main.rs` at startup (stop immediately if the configuration is wrong) and tests. Warning: The release build sets `panic = "abort"`: a panic in any handler stops **the whole process**, and every running request is cut off.
+- **No `unwrap()`, `expect()`, `panic!`, or `[i]` indexing that can go out of bounds** in code that runs in production. Exceptions: `main.rs` at startup (stop immediately if the configuration is wrong) and tests. A handler panic becomes a 500 for that request only (`CatchPanicLayer`); a panic elsewhere (startup, a background task) is not caught by it.
 - Functions that can fail return `Result<T, E>` and use `?`. A module with its own errors declares an `enum` with `thiserror` (`ConfigError`, `AppError`); do not use `String` or `Box<dyn Error>` as an error in the library. `Box<dyn Error>` only in `main`.
-- Handlers return `Result<_, AppError>`. Library errors (for example `sqlx::Error`) enter `AppError` through `#[from]`; business errors are separate variants (`NotFound`, `BadRequest(String)`, `Conflict`…). How they map to HTTP: `api-standards.md` section 3.
+- Handlers return `Result<_, AppError>`. Library errors (for example `sqlx::Error`) enter `AppError` through `#[from]`; business errors are separate variants (`NotFound`, `BadRequest(String)`; add others such as `Conflict` when needed). How they map to HTTP: `api-standards.md` section 3.
 - Do not swallow errors with `let _ = ...` or `.ok()` when the error is meaningful. When ignoring one on purpose, comment the reason (for example `.env` is optional).
 - Business functions return typed errors (`Result<Change, RejectReason>`); the handler converts them to `AppError`.
 
@@ -91,4 +91,4 @@ mod tests {
 ## 8. Dependencies
 
 - A new crate needs its reason stated in the PR; check its downloads, maintainers and latest release. Turn off `default-features` and enable only the features needed (as `sqlx`, `tokio`, `tower-http` are declared).
-- The release profile favors a small file for the VPS: `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `strip = true`.
+- The release profile favors a small file for the VPS: `lto = "fat"`, `codegen-units = 1`, `strip = true`. Do **not** set `panic = "abort"`: `CatchPanicLayer` would stop working, and one handler panic would end the whole process (`architecture.md`).

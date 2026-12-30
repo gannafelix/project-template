@@ -74,7 +74,7 @@ Headers are set through `headers()` in `apps/<app>/next.config.ts` (changing thi
 - **Apps with ISR-cached pages: a static CSP, without a nonce, on purpose.** An ISR page shares one HTML copy between everyone, while a nonce must differ per request, so it cannot be used; enabling nonces would force every page to render dynamically. In that case inline scripts are allowed, but scripts may only come from the site's own domain and the listed services. Still blocked: unknown external scripts, `object`, changing `<base>`, submitting forms to other sites, `connect-src` to unknown hosts, unknown iframes.
 - The dev server adds `unsafe-eval` and the HMR websocket; the production build adds `upgrade-insecure-requests`.
 - With self-hosted fonts (`next/font`) there is no need to open `fonts.googleapis.com` / `fonts.gstatic.com`.
-- When adding an external service (script, iframe, API called from the browser), add its host to the CSP options. There is an e2e test that catches CSP violations on the main pages, **run on the production build**.
+- When adding an external service (script, iframe, API called from the browser), add its host to the CSP options. The skeleton's e2e tests check only that the CSP header is there; when you add the first external service, add a test that opens the main pages **on the production build** and fails on CSP violations in the console.
 
 ## 5. Workers secrets
 

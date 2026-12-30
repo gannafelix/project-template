@@ -24,13 +24,13 @@ Configuration in `src/db.rs`:
 | `acquire_timeout`         | 5 seconds             | When the pool is exhausted, fail clearly instead of hanging                                                         |
 
 - Close the pool on shutdown (`pool.close().await`) to checkpoint the WAL into the main file.
-- The `*.db`, `*.db-wal`, `*.db-shm` files are in the `data/` folder, already gitignored. **Do not** copy the `.db` file alone while `.db-wal` still exists (see section 6).
+- The `*.db`, `*.db-wal`, `*.db-shm` files are in the `data/` folder, already gitignored. **Do not** copy the `.db` file alone while `.db-wal` still exists (see section 7).
 
 ## 3. Migrations
 
 - Files `migrations/NNNN_name.sql` (`0001_orders.sql`, `0002_leads_add_source.sql`), run in number order, each file once. `sqlx::migrate!("./migrations")` embeds the migrations into the executable at build time and runs them at startup.
 - **Do not edit a migration file that has already run** in any environment: SQLx stores checksums, and an edited file stops the server from starting. To change something, create a new file.
-- If you add a new migration file and `cargo build` does not see it, touch a Rust file (the `migrate!` macro reads the folder only at compile time). You can add a `build.rs` that calls `println!("cargo:rerun-if-changed=migrations")`.
+- The `migrate!` macro reads the folder only at compile time. The skeleton's `build.rs` (`cargo:rerun-if-changed=migrations`) makes cargo rebuild when a migration file is added; keep it (`docs/stack/known-issues.md` S3).
 - SQLite's `ALTER TABLE` is limited (cannot change a column type, cannot add a constraint to an existing column). For large changes: create a new table → copy the data → drop the old table → rename, in one migration, followed by `PRAGMA foreign_key_check`.
 - Follow expand → contract: first add the column with a default value, new code uses the new column, and only a later deploy drops the old column.
 
@@ -57,7 +57,7 @@ Configuration in `src/db.rs`:
 
 - Always parameterized: `sqlx::query("... WHERE id = ?").bind(id)` or the `query!`/`query_as!` macros. **No** `format!` to join SQL with outside data. For a dynamic column name/sort direction, choose from an existing `enum`; do not take the string from the client.
 - The `query!` macro checks SQL at compile time but needs a DB or offline data (`cargo sqlx prepare`, the `.sqlx/` folder committed to the repo, CI sets `SQLX_OFFLINE=true`). If that is not set up yet, use plain `query`/`query_as` and rely on integration tests.
-- **Change state** with one conditional write statement, then check the row count:
+- **Change state** with one conditional write statement, then check the row count (add the `Conflict` variant to `AppError` first, `api-standards.md` section 3):
 
 ```rust
 let done = sqlx::query("UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?")

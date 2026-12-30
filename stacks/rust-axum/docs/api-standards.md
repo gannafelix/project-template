@@ -50,8 +50,9 @@ Every error returns JSON in the same shape:
 | `Conflict(msg)`                       | 409  | `msg` (for example the status has already changed, duplicate)                               | Not needed                       |
 | `Database(_)` and other system errors | 500  | `"internal error"`                                                                          | `tracing::error!` with the cause |
 
+- The skeleton has `BadRequest`, `NotFound` and `Database`. Add `Unauthorized` and `Conflict` with the first endpoint that needs them.
 - Adding a new kind of error: add a variant to `AppError` and a line to the `match` in `into_response`, with a test of the status code.
-- Errors from Axum extractors (malformed JSON, missing `Content-Type`, wrong path type) return plain text by default. To make every error `{"error"}`, wrap the extractor (for example write your own `ValidJson<T>` that uses `JsonRejection` and converts it to `AppError::BadRequest`).
+- Errors from Axum extractors (malformed JSON, missing `Content-Type`, wrong path type) are plain text in Axum; the `json_errors` middleware (`src/middleware.rs`) turns them into `{"error"}` with a generic message (for example `"bad request"`). To tell the client which field is wrong, wrap the extractor (for example write your own `ValidJson<T>` that uses `JsonRejection` and converts it to `AppError::BadRequest`).
 - A route that does not exist returns 404 (tested).
 
 ## 4. Input

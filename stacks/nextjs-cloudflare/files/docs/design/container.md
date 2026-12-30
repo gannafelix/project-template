@@ -17,7 +17,7 @@ flowchart LR
 
   user -->|"HTTPS"| web
   cron -->|"Calls on schedule"| web
-  web -->|"SQL through Drizzle (2 bindings: with/without cache)"| hyperdrive
+  web -->|"SQL through Drizzle"| hyperdrive
   hyperdrive -->|"TCP/TLS"| db
 
   classDef person fill:#08427b,stroke:#052e56,color:#fff
@@ -31,7 +31,7 @@ flowchart LR
 | Block         | Technology                            | Responsibility                                                                                        |
 | ------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `apps/web`    | Next.js (App Router), vinext, Workers | Renders pages, server actions, routes; calls `packages/core` (pure logic) and `packages/db` (queries) |
-| Hyperdrive    | Cloudflare Hyperdrive                 | Holds connections to Postgres, caches read queries                                                    |
+| Hyperdrive    | Cloudflare Hyperdrive                 | Holds connections to Postgres; a second binding can cache public reads                                |
 | Cron Triggers | Cloudflare                            | Scheduled jobs (cleaning up data, sending reminders…); delete if unused                               |
 | PostgreSQL    | Postgres                              | The only data source; schema through Drizzle migrations                                               |
 

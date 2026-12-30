@@ -45,7 +45,7 @@ sudo systemctl reload caddy
 - Change the server's password: edit `APP_DB_PASSWORD` in `.env`, then `bash deploy/deploy.sh` (`migrate` sets the password again, the server restarts with the new one). For a few seconds between the two steps, `/health/ready` may return 503.
 - Passwords use hex digits only (`openssl rand -hex 32`): `;` breaks the connection string, and Compose reads `$` as a variable.
 - **Do not use `docker compose up -d --build` directly to update:** it replaces the server before knowing whether `migrate` succeeded. Do not use `--no-deps server` by hand: it skips `migrate` (the server will refuse to run on a database that is missing a migration).
-- Dev machine: `docker compose up -d db` needs only `POSTGRES_PASSWORD`; the server runs with `dotnet run`, with one user and migrations at startup (`Database:MigrateOnStartup` defaults to `true`).
+- Dev machine: `docker compose up -d db` needs only `POSTGRES_PASSWORD`; the server runs with `dotnet run --project src/Server` (http://localhost:5080, from `launchSettings.json`; Windows often reserves port 5000), with one user and migrations at startup (`Database:MigrateOnStartup` defaults to `true`).
 - View logs: `docker compose logs -f server`.
 - **Two-stage `Dockerfile`:** the build stage uses `dotnet/sdk:10.0` and restores first from the `.csproj`/`.props` files so Docker caches the package layer, then copies the code and runs `dotnet publish`. The run stage uses `dotnet/aspnet:10.0`, adds `curl` for `HEALTHCHECK`, and runs as `$APP_UID`.
 
@@ -60,7 +60,12 @@ sudo systemctl reload caddy
 
 ## 4. Test environment
 
-- Same server or a separate machine, a separate folder, a separate Compose project name (`docker compose -p <name>-test up -d`), a different port (`127.0.0.1:8081`), a separate subdomain in the Caddyfile.
+- Prefer a separate machine: nothing in `docker-compose.yml` has to change. Update it with `deploy/deploy.sh` like production.
+- On the same server, use a separate folder and a separate subdomain in the Caddyfile. The two copies collide unless you also change, in the test folder:
+  - `COMPOSE_PROJECT_NAME=<name>-test` in `.env` (its own containers and data volume; `deploy/deploy.sh` picks it up).
+  - The host ports in `docker-compose.yml`: for example `127.0.0.1:5433:5432` and `127.0.0.1:8081:8080`.
+  - The subnet and gateway in `docker-compose.yml`, together with `ForwardedHeaders__KnownProxies`.
+  - The image name of `migrate` and `server`, otherwise a test build replaces the image production uses.
 - Test data is not real customer data.
 
 ## 5. Backup

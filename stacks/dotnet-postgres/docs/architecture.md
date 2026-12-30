@@ -67,7 +67,7 @@ Order in `Program.cs`:
 | `Database:AppPassword` (`APP_DB_PASSWORD` in `.env`)       | empty                               | `migrate` container only: password of the login `<slug>_app`, at least 32 characters                                                                 |
 | `ASPNETCORE_HTTP_PORTS`                                    | `8080` (in Docker)                  | The port is mapped only to `127.0.0.1`                                                                                                               |
 | `ForwardedHeaders:KnownProxies`                            | Compose: `172.30.250.1`             | IPs whose `X-Forwarded-*` headers are trusted (the gateway of the Compose network, that is, Caddy); when empty, only loopback                        |
-| `ASPNETCORE_ENVIRONMENT`                                   | `Production`                        | `Development` on a dev machine (`dotnet run` sets it)                                                                                                |
+| `ASPNETCORE_ENVIRONMENT`                                   | `Production`                        | `Development` on a dev machine (`dotnet run` takes it from `src/Server/Properties/launchSettings.json`)                                              |
 | `Logging:LogLevel:Default`                                 | `Information`                       | Do not leave it at `Debug` in production                                                                                                             |
 
 - New configuration: a typed options class (`builder.Services.AddOptions<T>().BindConfiguration("...").ValidateOnStart()`), added to `.env.example` in the same PR. Do not read `IConfiguration` here and there in endpoints.

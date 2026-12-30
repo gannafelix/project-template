@@ -27,7 +27,7 @@
 ## 4. Writes and concurrency
 
 - One business operation = one `SaveChangesAsync` (EF wraps it in a transaction). When several steps need a transaction, use `BeginTransactionAsync`, keep it short, no network calls inside.
-- Two people editing the same record: use a concurrency token (PostgreSQL's `xmin`: `UseXminAsConcurrencyToken()`), catch `DbUpdateConcurrencyException` and return 409.
+- Two people editing the same record: use a concurrency token (PostgreSQL's `xmin`: a `uint Version` property configured with `.IsRowVersion()`), catch `DbUpdateConcurrencyException` and return 409.
 - Change state with `ExecuteUpdateAsync` conditional on the old state, then check the number of affected rows.
 
 ## 5. Backup and restore

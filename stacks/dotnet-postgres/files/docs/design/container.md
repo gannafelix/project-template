@@ -27,12 +27,12 @@ flowchart LR
   class db store
 ```
 
-| Block       | Technology            | Responsibility                                                                          |
-| ----------- | --------------------- | --------------------------------------------------------------------------------------- |
-| Caddy       | Caddy                 | Opens 80/443, issues certificates, HSTS, forwards to the server                         |
-| Server      | ASP.NET Core, EF Core | Validates, checks permissions, calls pure logic in `src/Core/`, `ProblemDetails` errors |
-| PostgreSQL  | PostgreSQL 18         | Main data; EF Core migrations run when the server starts                                |
-| Windows app | WPF                   | UI on Windows machines, calls the server's API; shared rules live in `Core`             |
+| Block       | Technology            | Responsibility                                                                                                            |
+| ----------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Caddy       | Caddy                 | Opens 80/443, issues certificates, HSTS, forwards to the server                                                           |
+| Server      | ASP.NET Core, EF Core | Validates, checks permissions, calls pure logic in `src/Core/`, `ProblemDetails` errors                                   |
+| PostgreSQL  | PostgreSQL 18         | Main data; EF Core migrations run in the one-off `migrate` container before the server (at server startup in development) |
+| Windows app | WPF                   | UI on Windows machines, calls the server's API; shared rules live in `Core`                                               |
 
 **Source of truth:** `src/Server/Program.cs`, `src/Server/Data/`, `docker-compose.yml`, `deploy/Caddyfile`,
 `docs/stack/architecture.md`.

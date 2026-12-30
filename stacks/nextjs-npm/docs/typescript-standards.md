@@ -27,43 +27,46 @@ Flat config (`eslint.config.mjs`): `eslint-config-next` (`core-web-vitals` + `ty
 
 ### 3.1 Important rules that are on
 
-| Rule                                                            | Why                                                                        |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `@typescript-eslint/no-explicit-any`                            | Forbids `any`                                                              |
-| `@typescript-eslint/no-floating-promises`                       | A forgotten `await` is a common source of bugs                             |
-| `@typescript-eslint/no-non-null-assertion`                      | Limits `!`                                                                 |
-| `@typescript-eslint/switch-exhaustiveness-check`                | When a value is added to a union, every `switch` must handle it            |
-| `@typescript-eslint/consistent-type-imports`                    | Consistent `import { type X }`                                             |
-| `@typescript-eslint/no-unused-vars`                             | Allows the `_` prefix for intentionally unused parameters                  |
-| `@typescript-eslint/restrict-template-expressions`              | Allows only numbers in template strings                                    |
-| `@typescript-eslint/no-deprecated`                              | Catches dropped React and Next APIs                                        |
-| `@typescript-eslint/no-base-to-string`                          | Catches `String(form.get("x"))` (may be a `File`)                          |
-| `@next/next/*` (from `eslint-config-next`)                      | Correct use of `next/image`, `next/link`, `next/font`                      |
-| `react-hooks/*`                                                 | Correct use of hooks, including `set-state-in-effect`                      |
-| `max-params: 3`, `max-depth: 3`, `max-lines` (about 250)        | Short functions, little nesting, components of about 200 lines (`docs/06`) |
-| `no-restricted-imports`                                         | Keeps the component layers (section 3.2)                                   |
-| `no-restricted-syntax`                                          | Blocks raw colors, hardcoded user-facing text, `dangerouslySetInnerHTML`   |
-| `eqeqeq`, `no-console` (allows `warn`, `error`; off in scripts) | Consistency, no leftover logs                                              |
+| Rule                                                            | Why                                                             |
+| --------------------------------------------------------------- | --------------------------------------------------------------- |
+| `@typescript-eslint/no-explicit-any`                            | Forbids `any`                                                   |
+| `@typescript-eslint/no-floating-promises`                       | A forgotten `await` is a common source of bugs                  |
+| `@typescript-eslint/no-non-null-assertion`                      | Limits `!`                                                      |
+| `@typescript-eslint/switch-exhaustiveness-check`                | When a value is added to a union, every `switch` must handle it |
+| `@typescript-eslint/consistent-type-imports`                    | Consistent `import { type X }`                                  |
+| `@typescript-eslint/no-unused-vars`                             | Allows the `_` prefix for intentionally unused parameters       |
+| `@typescript-eslint/restrict-template-expressions`              | Allows only numbers in template strings                         |
+| `@typescript-eslint/no-deprecated`                              | Catches dropped React and Next APIs                             |
+| `@typescript-eslint/no-base-to-string`                          | Catches `String(form.get("x"))` (may be a `File`)               |
+| `@next/next/*` (from `eslint-config-next`)                      | Correct use of `next/image`, `next/link`, `next/font`           |
+| `react-hooks/*`                                                 | Correct use of hooks, including `set-state-in-effect`           |
+| `max-params: 3`, `max-depth: 3`                                 | Short functions, little nesting (`docs/06`)                     |
+| `no-restricted-imports`                                         | Keeps the component layers (section 3.2)                        |
+| `no-restricted-syntax`                                          | Blocks `dangerouslySetInnerHTML` (section 3.3)                  |
+| `eqeqeq`, `no-console` (allows `warn`, `error`; off in scripts) | Consistency, no leftover logs                                   |
 
 ### 3.2 Layers with `no-restricted-imports`
 
-| File                 | Blocks                                   |
-| -------------------- | ---------------------------------------- |
-| `components/ui/**`   | `@/components/*` outside `ui`, `@/app/*` |
-| `components/**`      | `@/app/*`                                |
-| `lib/**`, `types/**` | `@/components/*`, `@/app/*`              |
-| `content/**`         | `@/components/*`, `@/app/*`, `react`     |
+| File                       | Blocks                                   |
+| -------------------------- | ---------------------------------------- |
+| `components/ui/**`         | `@/components/*` outside `ui`, `@/app/*` |
+| `components/**`            | `@/app/*`                                |
+| `lib/**` (not `lib/use-*`) | `@/components/*`, `@/app/*`              |
+| `content/**`, `types/**`   | `@/app/*`                                |
 
 ### 3.3 Blocking with `no-restricted-syntax`
 
-- **Raw colors:** Tailwind default color classes (`bg-blue-600`, `text-slate-500`…) and color codes in arbitrary values (`bg-[#...]`, `rgba(`). Checks both plain strings and template literals.
-- **Hardcoded user-facing text:** `JSXText` containing letters, and strings in `placeholder`, `title`, `alt`, `aria-label`, `label`. `content/**` is exempt.
 - **`dangerouslySetInnerHTML`:** blocked everywhere, only the JSON-LD component is exempt.
+
+Not in the skeleton, because an existing app may still have many of these. Add them once the app has its color tokens and `content/`:
+
+- **Raw colors:** Tailwind default color classes (`bg-blue-600`, `text-slate-500`…) and color codes in arbitrary values (`bg-[#...]`, `rgba(`). Checks both plain strings and template literals.
+- **Hardcoded user-facing text:** `JSXText` containing letters, and strings in `placeholder`, `title`, `alt`, `aria-label`, `label`. Exempt `content/**`.
 - `no-restricted-syntax` **overrides rather than accumulates** across config blocks: a block that needs an extra rule must redeclare the whole set.
 
 ### 3.4 Ignoring generated folders
 
-ESLint and Prettier ignore: `node_modules`, `.next`, `out`, `build`, `coverage`, `playwright-report`, `test-results`, `next-env.d.ts`. When a tool generates a new folder, add it to the ignore lists.
+ESLint (`globalIgnores` in `eslint.config.mjs`) and Prettier (`.prettierignore`) ignore generated folders such as `.next`, `out`, `build`, `reports`, and `next-env.d.ts`. When a tool generates a new folder (for example `coverage`), add it to both lists.
 
 ### 3.5 Do not disable rules
 
@@ -89,7 +92,7 @@ No `eslint-disable`, no `@ts-ignore` to get past an error. Test files are exempt
 | `npm run lint`      | ESLint with type checking                                     |
 | `npm run typecheck` | `next typegen` → `tsc --noEmit` (including `e2e/`)            |
 | `npm run test`      | Vitest                                                        |
-| `npm run check`     | `format:check` → `lint` → `typecheck` → `test`                |
+| `npm run check`     | `format:check` → `typecheck` → `lint` → `test`                |
 | `npm run e2e`       | Playwright on the build                                       |
 
 - **Git pre-commit hook (lint-staged):** before each commit, Prettier and `eslint --fix` on changed files.

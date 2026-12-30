@@ -24,7 +24,7 @@ flowchart LR
   end
 
   dev -->|"git push, open PR"| repo
-  repo -->|"Deploy on merge to main"| worker
+  dev -.->|"pnpm --filter web run deploy"| worker
   user -->|"HTTPS"| dns --> worker
   secrets -.->|"binding"| worker
   worker --> hd -->|"TLS"| pg
@@ -37,9 +37,9 @@ flowchart LR
   class pg store
 ```
 
-| Environment | Runs on                                        | Notes                                                        |
-| ----------- | ---------------------------------------------- | ------------------------------------------------------------ |
-| Dev machine | `pnpm dev` + Postgres in Docker (`pnpm db:up`) | Secrets in `.dev.vars`                                       |
-| Production  | Cloudflare Workers + Postgres                  | Secrets with `wrangler secret`; migrations run before deploy |
+| Environment | Runs on                                        | Notes                                                                                                            |
+| ----------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Dev machine | `pnpm dev` + Postgres in Docker (`pnpm db:up`) | Secrets in `.dev.vars`                                                                                           |
+| Production  | Cloudflare Workers + Postgres                  | Secrets with `wrangler secret`; migrations run before deploy. Deployed by hand until a deploy job is added to CI |
 
 **Source of truth:** `apps/*/cloudflare.config.ts`, `.github/workflows/`, `docker-compose.yml`, `docs/stack/architecture.md`.
