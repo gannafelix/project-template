@@ -165,6 +165,7 @@ const response = await fetch(url, {
 
 ### 6.2 Preventing regressions: JS budget test
 
+- Not in the skeleton: add it once the main pages exist and the baseline is measured.
 - E2E test "JS downloaded by the main pages does not exceed the budget": open each page in a new context, add up the size of all same-origin JS files, compare with the constant `JS_BUDGET_GZIP_BYTES` (baseline + 5 KB).
 - Runs only on the build. When over the threshold, find the cause first; if the increase is justified, raise the threshold in the same PR and record the new number.
 

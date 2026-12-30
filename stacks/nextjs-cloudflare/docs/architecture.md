@@ -111,6 +111,7 @@ export async function approveOrderAction(orderId: string) {
 | `HYPERDRIVE_CACHED` | On (about 60 seconds) | Reading public data: lists, categories, SEO pages                    |
 | `HYPERDRIVE`        | Off                   | Every write, admin, authentication, reads right before/after a write |
 
+- The skeleton declares only `HYPERDRIVE`. Add `HYPERDRIVE_CACHED` (a second Hyperdrive configuration with caching on) with the first public page that reads the DB.
 - Each request creates a new client from `env.HYPERDRIVE.connectionString`. Do **not** use a global pool.
 - Parameters of queries through the cached binding must be stable (for example, round the time to the minute), otherwise the cache never hits (`docs/stack/performance-standards.md` section 4.5).
 
@@ -139,9 +140,9 @@ export async function approveOrderAction(orderId: string) {
 | Preview (each PR) | Preview version of the Worker       | Separate DB branch (if the provider supports it)            |
 | Production        | Worker on the domain                | Main DB                                                     |
 
-- **CI steps:** install (`--frozen-lockfile`) → `pnpm check` → build → migrate → deploy. Migrations run **before** new code is deployed.
+- **CI steps:** install (`--frozen-lockfile`) → `pnpm check` → build → migrate → deploy. Migrations run **before** new code is deployed. The skeleton's CI stops at build: until you add a deploy job, deploy by hand with `pnpm --filter web run deploy`.
 - The local Docker Postgres uses a port other than 5432 (to avoid clashing with an already installed Postgres) and listens only on `127.0.0.1`.
-- Each app has its own dev port and its own `inspectorPort` in `vite.config.ts`.
+- Each app has its own dev port in `vite.config.ts`. From the second app on, also give each one its own `inspectorPort` (`docs/stack/known-issues.md` W9).
 
 ## 8. Technical risks
 

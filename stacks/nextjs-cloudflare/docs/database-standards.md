@@ -125,7 +125,7 @@ if (updated.length === 0) return failure("Đơn đã được người khác x�
 ### 6.2 Lost counter updates (lost update)
 
 Wrong: Read `view_count`, add 1 in code, write it back.
-Right: Increment in SQL: `.set({ viewCount: sql\`${items.viewCount} + 1\` })`. Aggregate by day with `INSERT ... ON CONFLICT DO UPDATE SET count = count + 1`.
+Right: Increment in SQL: ``.set({ viewCount: sql`${items.viewCount} + 1` })``. Aggregate by day with `INSERT ... ON CONFLICT DO UPDATE SET count = count + 1`.
 
 ### 6.3 Duplicate submissions (double click, form resubmit, repeated webhook)
 
@@ -155,7 +155,7 @@ Right: `innerJoin` / `leftJoin`, `db.query.orders.findMany({ with: { customer: t
 - `col = NULL` is always false → use `isNull(col)`.
 - `count(col)` skips NULL, `count(*)` does not.
 - Adding or concatenating with NULL gives NULL → `coalesce`.
-- Count/sum through a `leftJoin` subquery: Drizzle does not mark it nullable, so you must use `sql<number>\`coalesce(${x}, 0)::int\``.
+- Count/sum through a `leftJoin` subquery: Drizzle does not mark it nullable, so you must use ``sql<number>`coalesce(${x}, 0)::int` ``.
 - Joining two or more counting subqueries: give each count column its own name (Drizzle writes a subquery column by name only, so duplicate names are ambiguous).
 
 ### 6.8 Money and numbers

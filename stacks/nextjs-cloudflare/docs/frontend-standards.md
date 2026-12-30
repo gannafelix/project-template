@@ -114,7 +114,7 @@ Returns: ActionResult { ok, error, fieldErrors }  →  show errors under each fi
 
 Details in `docs/stack/performance-standards.md`. Summary:
 
-- A JavaScript budget for public pages, with an e2e test that blocks increases.
+- A JavaScript budget for public pages, with an e2e test that blocks increases (not in the skeleton, `docs/stack/performance-standards.md` section 6.3).
 - Load a heavy library used in only one place dynamically (`dynamic(() => import(...))`).
 - Long lists are paginated on the server. Do not load everything and then filter on the client.
 - Images have `width` and `height`; lazy load images below the first screen.
@@ -146,7 +146,7 @@ Details in `docs/stack/performance-standards.md`. Summary:
 
 - **All user-facing text** of an app lives in **one file**: `apps/<app>/content/vi.ts` (`TEXT`). Components use `TEXT.<group>.<key>`; do not write text directly in JSX, placeholders, aria-labels, toasts, or error messages of server actions or Zod.
 - **Code that runs in the browser** (`"use client"` files and every module they import): import the exact **group** (`CART_TEXT`, `CONTACT_TEXT`…), do **not** import `TEXT`. Importing `TEXT` pulls the whole text file into the JS of every page. Server Components still use `TEXT`. When the client needs a new group, `export` that group's constant separately in `content/vi.ts`.
-- Text with changing numbers or names is written as a function: `pendingCount: (n: number) => \`${n} đơn chờ duyệt\``.
+- Text with changing numbers or names is written as a function: ``pendingCount: (n: number) => `${n} đơn chờ duyệt` ``.
 - The brand name and domain come from a single `BRAND` constant in `packages/core`, shared by all apps.
 - Business labels shared between apps live in `packages/core`.
 - Not needed for: comments, logs, error messages for developers (CLI scripts, configuration).

@@ -60,11 +60,11 @@ Between features: `features/<a>` imports only `index`, `queries`, `actions`, `sc
 
 ### 3.3 Blocking with `no-restricted-syntax`
 
-- **Raw colors:** Tailwind default color classes (`bg-blue-600`, `text-slate-500`, `text-white`…) and color codes in arbitrary values (`bg-[#...]`, `rgba(`). Checks both plain strings and template literals (`cva`, `cn(\`…\`)`).
+- **Raw colors:** Tailwind default color classes (`bg-blue-600`, `text-slate-500`, `text-white`…) and color codes in arbitrary values (`bg-[#...]`, `rgba(`). Checks both plain strings and template literals (`cva`, ``cn(`…`)``).
 - **Hardcoded user-facing text:** `JSXText` that contains letters, and strings in `placeholder`, `title`, `alt`, `aria-label`, `label`, `description`. `components/ui/**` and `content/**` are exempt.
 - **`dangerouslySetInnerHTML`:** blocked everywhere, only the JSON-LD component is exempt.
 - Rules for a single app (for example blocking font weights that are not loaded): `no-restricted-syntax` **overrides, it does not accumulate**, so declare the whole set again for that app.
-- Checking that color tokens are really declared: a separate script that runs in `pnpm lint` (ESLint does not know which tokens exist in `@theme`).
+- ESLint does not know which tokens exist in `@theme`, so a class with an undeclared token passes lint and has no effect (`docs/stack/known-issues.md` R4). The skeleton has no check for this; if it keeps happening, write a script and chain it into `lint`.
 
 ### 3.4 Ignoring generated folders
 
@@ -92,7 +92,7 @@ No `eslint-disable`, no `@ts-ignore` to get past a check. Test files have `max-p
 | ---------------- | ---------------------------------------------------------------------------------------- |
 | `pnpm format`    | Prettier (with `prettier-plugin-tailwindcss` sorting classes)                            |
 | `pnpm typegen`   | Generates the Worker's `env` types. Must run **before** lint on a freshly cloned machine |
-| `pnpm lint`      | Type-aware ESLint + the script that checks color tokens                                  |
+| `pnpm lint`      | Type-aware ESLint                                                                        |
 | `pnpm typecheck` | `tsc --noEmit` on every package (and e2e)                                                |
 | `pnpm test`      | Vitest                                                                                   |
 | `pnpm check`     | `format:check` → `typegen` → `lint` → `typecheck` → `test`                               |
@@ -105,4 +105,4 @@ No `eslint-disable`, no `@ts-ignore` to get past a check. Test files have `max-p
 - `packages/core`: unit tests for every function with branching logic (Vitest). Fast, no network.
 - `packages/db`: integration tests on a real Postgres (`*.integration.test.ts`), see `docs/stack/database-standards.md` section 11.
 - Main flows: Playwright (`e2e/`), with accessibility checks using `@axe-core/playwright`.
-- E2e tests are tagged: `@build` runs only on the production build (JS budget), `@dev-server` runs only on the dev server (needs newly created data to show immediately, not through the cache). See `docs/stack/known-issues.md` R18.
+- E2e tests always run on the production build (`pnpm e2e`), which behaves differently from the dev server: `docs/stack/known-issues.md` R18.

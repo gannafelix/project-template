@@ -18,5 +18,5 @@
 
 - Do not unit test components with a fake DOM: check UI and states (loading, empty, error, with data) with Playwright; move logic extracted from components into `lib/` and unit test it.
 - Route handlers and server actions that check permissions or take input: check them in E2E (call them with Playwright's `request`), including blocked cases and bad input.
-- Performance in `npm run check`/e2e: JS size budget of the main pages on the build (`docs/stack/performance-standards.md`).
+- Performance in e2e: a JS size budget of the main pages on the build. Not in the skeleton; add it as described in `docs/stack/performance-standards.md` section 6.2.
 - **Fast iteration while editing** (run `npm run check` only once at the end): `npx vitest` (watch mode, reruns only the affected tests when a file is saved); `npx playwright test --last-failed` (reruns only the tests that just failed) or `--ui`; e2e without rebuilding: `npm run build && npm run start -- --port 3100` in one terminal, then `E2E_REUSE_SERVER=1 npm run e2e`.

@@ -43,14 +43,14 @@ curl http://127.0.0.1:8080/health
 
 Important lines in the service file:
 
-| Line                                                                   | Why                                                              |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `User=`, `Group=`                                                      | Does not run as root                                             |
-| `EnvironmentFile=/opt/<app>/.env`                                      | Environment variables and secrets                                |
-| `Restart=on-failure`, `RestartSec=3`                                   | Restarts automatically when the process dies (including a panic) |
-| `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp` | Narrow the process's privileges                                  |
-| `ReadWritePaths=/opt/<app>/data`                                       | Can write only to the data folder                                |
-| `MemoryMax=256M`                                                       | RAM limit                                                        |
+| Line                                                                   | Why                                                                                          |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `User=`, `Group=`                                                      | Does not run as root                                                                         |
+| `EnvironmentFile=/opt/<app>/.env`                                      | Environment variables and secrets                                                            |
+| `Restart=on-failure`, `RestartSec=3`                                   | Restarts automatically when the process dies (a handler panic does not: it only returns 500) |
+| `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp` | Narrow the process's privileges                                                              |
+| `ReadWritePaths=/opt/<app>/data`                                       | Can write only to the data folder                                                            |
+| `MemoryMax=256M`                                                       | RAM limit                                                                                    |
 
 - View logs: `journalctl -u <app> -f`.
 
@@ -61,6 +61,10 @@ Important lines in the service file:
 ```
 api.example.com {
 	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
 	reverse_proxy 127.0.0.1:8080
 }
 ```

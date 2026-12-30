@@ -77,7 +77,7 @@ app/**/page.tsx      Layer 3. Composes the page: gets data, arranges blocks, met
 
 ## 7. Style
 
-- **Use only the tokens of the brand identity**: CSS variables in `styles/tokens.css`, added to Tailwind's theme (`bg-brand`, `text-ink`…). Direct color codes and Tailwind default colors are **forbidden**. ESLint blocks them.
+- **Use only the tokens of the brand identity**: CSS variables in `styles/tokens.css`, added to Tailwind's theme (`bg-brand`, `text-ink`…). Direct color codes and Tailwind default colors are **forbidden** (ESLint can block them: `typescript-standards.md` section 3.3).
 - **Tailwind for layout and spacing**; handwritten CSS in `styles/` for what is hard to write with utilities (image frames, effects, complex layouts). Files in `styles/` are imported in order in `app/globals.css`, later files refine earlier ones, Tailwind utilities load last.
 - Merge classes with `cn()` (`clsx` + `tailwind-merge`). Do not concatenate class strings by hand.
 - No `style={{…}}`, except for truly dynamic values (position, progress percentage).

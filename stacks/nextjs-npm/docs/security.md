@@ -65,7 +65,7 @@ Read `node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md` b
 
 - **Prerendered/cached pages (most content pages): static CSP, no nonce.** A nonce must differ per request, which forces every page to render dynamically. In that case inline scripts are allowed, but only from the site's own domain and the listed services. Still blocked: unknown external scripts, `object-src`, changing `<base>`, submitting forms to other sites (`form-action`), `connect-src` to unknown hosts, unknown iframes (`frame-src`, `frame-ancestors`).
 - **Pages rendered per request with sensitive data: a separate nonce per request**, set in `proxy.ts`: `script-src 'nonce-…' 'strict-dynamic'`, no `unsafe-inline`.
-- The dev server also needs `unsafe-eval`; the build adds `upgrade-insecure-requests`. The function that builds the CSP takes the environment as a parameter.
+- The dev server also needs `unsafe-eval`. The function that builds the CSP takes the environment as a parameter.
 - With self-hosted fonts (`next/font`) there is no need to allow an external font domain. Images through `next/image` are served from the site's own domain.
 - When adding an external service (script, map iframe, API called from the browser), add its host to the CSP in the same PR. There is an e2e test that catches CSP violations on the main pages, **run on the build**.
 

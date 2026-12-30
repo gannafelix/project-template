@@ -285,8 +285,9 @@ Do not run `EXPLAIN ANALYZE` for `INSERT/UPDATE/DELETE` outside a transaction wi
 
 ### 6.3 Preventing regressions: the JS budget test
 
+- Not in the skeleton: add it once the main pages exist and the baseline is measured.
 - E2e test "downloaded JS of the main pages does not exceed the budget": open each page in a new context, add up the gzip size of every same-origin JS file, and compare with the constant `JS_BUDGET_GZIP_BYTES` (baseline + 5 KB).
-- Tagged **`@build`**: runs only on the production build (`pnpm e2e:build`, CI). The dev server does not bundle, so its JS is much larger.
+- Measure only on the production build, which is what `pnpm e2e` runs. The dev server does not bundle, so its JS is much larger.
 - When the threshold is exceeded, find the cause first (print each file, grep the chunks in the output folder). If the increase is justified, raise the threshold in the same PR and record the new number.
 
 ## 7. Checklist for every PR

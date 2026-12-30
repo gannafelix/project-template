@@ -30,7 +30,7 @@ The two mostly overlap: clear content, real facts, standard structure.
    - "Coming soon" pages and pages without enough content: `noindex, follow`, not in the sitemap.
    - Items that do not exist return a **real 404** (`notFound()`). Do not wrap a route that has `notFound()` in `loading.tsx`, otherwise the page returns 200 (`docs/stack/known-issues.md` R5).
 5. **Sitemap** (`app/sitemap.ts`) reads the same content list as `generateStaticParams` (from `lib/`) and shares the index rules with the `robots` meta. When adding a new page type, change both. `lastModified` uses the content's real update date.
-6. **Structured data (JSON-LD)**: a pure function in `lib/` builds the object, with tests; output it through a **single** `<JsonLd>` component, `JSON.stringify(...)` then replace `<` with `<` so `</script>` in the content cannot escape the tag. This is the only place allowed to use `dangerouslySetInnerHTML`.
+6. **Structured data (JSON-LD)**: a pure function in `lib/` builds the object, with tests; output it through a **single** `<JsonLd>` component, `JSON.stringify(...)` then replace every `<` with its escape `\u003c` (`serializeJsonLd` in `lib/json-ld.ts`) so `</script>` in the content cannot escape the tag. This is the only place allowed to use `dangerouslySetInnerHTML`.
 
    | Page          | Suggested JSON-LD                                                                               |
    | ------------- | ----------------------------------------------------------------------------------------------- |
