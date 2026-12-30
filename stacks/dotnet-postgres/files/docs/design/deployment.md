@@ -1,38 +1,38 @@
 # Deployment: {{PROJECT_NAME}}
 
-> Theo khung của stack dotnet-postgres (`docs/stack/deployment.md`). Điền domain, máy chủ và nơi sao lưu thật, rồi cập
-> nhật tình trạng trong [README](./README.md).
+> From the skeleton of the dotnet-postgres stack (`docs/stack/deployment.md`). Fill in the real domain, server and backup
+> location, then update the status in the [README](./README.md).
 
 ```mermaid
 flowchart LR
-  dev["Lập trình viên<br/><i>Người</i>"]
-  users["Người dùng<br/><i>Trình duyệt, app Windows</i>"]
+  dev["Developer<br/><i>Person</i>"]
+  users["Users<br/><i>Browser, Windows app</i>"]
 
   subgraph gh["GitHub"]
     repo["Repo + Actions<br/><i>CI: format, build, test, docker build, audit</i>"]
   end
 
-  subgraph vps["Máy chủ Ubuntu"]
+  subgraph vps["Ubuntu server"]
     caddy["Caddy :443<br/><i>app.example.com</i>"]
     subgraph compose["Docker Compose"]
-      migrate["migrate<br/><i>chạy một lần trước server: migration, tạo login {{SLUG_SNAKE}}_app</i>"]
-      server["server<br/><i>user không phải root, giới hạn 512 MB RAM</i><br/>nghe 127.0.0.1:8080"]
+      migrate["migrate<br/><i>runs once before the server: migrations, creates login {{SLUG_SNAKE}}_app</i>"]
+      server["server<br/><i>non-root user, limited to 512 MB RAM</i><br/>listens on 127.0.0.1:8080"]
       db[("db<br/><i>PostgreSQL 18, volume db-data</i>")]
     end
-    env[".env<br/><i>quyền 600, secret</i>"]
+    env[".env<br/><i>permissions 600, secrets</i>"]
   end
 
-  backup[("Nơi sao lưu<br/><i>ngoài máy chủ</i>")]
+  backup[("Backup location<br/><i>off the server</i>")]
 
-  dev -->|"git push, mở PR"| repo
-  repo -.->|"git pull trên máy chủ rồi deploy/deploy.sh"| server
-  users -->|"HTTPS"| caddy -->|"HTTP nội bộ"| server
-  migrate -->|"user chủ database (POSTGRES_PASSWORD)"| db
-  migrate -.->|"xong thì server mới chạy"| server
+  dev -->|"git push, opens PR"| repo
+  repo -.->|"git pull on the server, then deploy/deploy.sh"| server
+  users -->|"HTTPS"| caddy -->|"Internal HTTP"| server
+  migrate -->|"database owner (POSTGRES_PASSWORD)"| db
+  migrate -.->|"server runs only after it finishes"| server
   server -->|"login {{SLUG_SNAKE}}_app (APP_DB_PASSWORD)"| db
   env -.->|"POSTGRES_PASSWORD, APP_DB_PASSWORD"| migrate
-  env -.->|"env_file, đã xóa POSTGRES_PASSWORD"| server
-  db -.->|"pg_dump định kỳ (user chủ)"| backup
+  env -.->|"env_file, POSTGRES_PASSWORD removed"| server
+  db -.->|"scheduled pg_dump (owner)"| backup
 
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef infra fill:#1168bd,stroke:#0b4884,color:#fff
@@ -42,9 +42,9 @@ flowchart LR
   class db,backup store
 ```
 
-| Môi trường | Nơi chạy                                                      | Ghi chú                                                                                                                                    |
-| ---------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Máy dev    | `docker compose up -d db` + `dotnet run --project src/Server` | Chuỗi kết nối dev trong `appsettings.Development.json`                                                                                     |
-| Production | Ubuntu: Caddy + Docker Compose (`migrate`, `server`, `db`)    | Container `migrate` chạy migration bằng user chủ trước server; server dùng login giới hạn `{{SLUG_SNAKE}}_app`; `pg_dump` ra ngoài máy chủ |
+| Environment | Where it runs                                                 | Notes                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Dev machine | `docker compose up -d db` + `dotnet run --project src/Server` | Dev connection string in `appsettings.Development.json`                                                                                                            |
+| Production  | Ubuntu: Caddy + Docker Compose (`migrate`, `server`, `db`)    | The `migrate` container runs migrations as the owner before the server; the server uses the limited login `{{SLUG_SNAKE}}_app`; `pg_dump` is copied off the server |
 
-**Nguồn sự thật:** `docker-compose.yml`, `Dockerfile`, `deploy/Caddyfile`, `deploy/deploy.sh`, `.env.example`, `docs/stack/deployment.md`.
+**Source of truth:** `docker-compose.yml`, `Dockerfile`, `deploy/Caddyfile`, `deploy/deploy.sh`, `.env.example`, `docs/stack/deployment.md`.

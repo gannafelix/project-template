@@ -1,8 +1,8 @@
-name: Kiểm stack
+name: Test stacks
 
-# Dựng thử từng stack như người dùng thật (tools/test-stack.mjs): init → install → format → check.
-# Chạy hằng tuần nữa vì phụ thuộc trong khung (dải ^) trôi theo thời gian dù template không đổi.
-# File này chỉ dùng cho repo template: init xóa nó khi dựng dự án tại chỗ.
+# Creates each stack like a real user (tools/test-stack.mjs): init → install → format → check.
+# Also weekly, because dependencies in the skeletons (^ ranges) drift over time even when the template does not change.
+# Only for the template repo: init deletes this file when creating a project in place.
 on:
   push:
     branches: [main]
@@ -14,9 +14,9 @@ on:
 permissions:
   contents: read
 
-# Action ghim theo SHA (lấy bằng gh api, không gõ từ trí nhớ: core/docs/09 D5).
+# Actions are pinned by SHA (from gh api, never typed from memory: core/docs/09 D5).
 jobs:
-  # Test các hàm của init.mjs (gộp .gitignore…): nhanh, không cần dựng stack.
+  # Tests for init.mjs, update.mjs and the core scripts: fast, no stack needed.
   init:
     runs-on: ubuntu-latest
     steps:
@@ -50,12 +50,12 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      # nextjs-npm chạy cả e2e (Chrome có sẵn trên runner); nextjs-cloudflare cần Postgres nên chưa.
+      # nextjs-npm also runs e2e (the runner has Chrome); nextjs-cloudflare needs Postgres, so not yet.
       - run: node tools/test-stack.mjs ${{ matrix.stack }} ${{ matrix.stack == 'nextjs-npm' && '--e2e' || '' }}
 
   versions:
-    # Phiên bản trong khung (action ghim SHA, gói npm) có cũ không. Dependabot không quét được stacks/*/files.
-    # Chỉ chạy theo lịch/bấm tay: cũ thì đỏ để báo, không chặn PR không liên quan. Sửa: node tools/update-versions.mjs
+    # Are the skeletons' versions (SHA-pinned actions, npm packages) outdated? Dependabot cannot scan stacks/*/files.
+    # Only on schedule or by hand: red means outdated, without blocking unrelated PRs. Fix: node tools/update-versions.mjs
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:

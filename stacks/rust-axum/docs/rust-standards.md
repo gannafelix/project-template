@@ -1,13 +1,13 @@
-# Quy chuẩn Rust (stack rust-axum)
+# Rust standards (stack rust-axum)
 
-> Bổ sung cho `docs/06-coding-standards.md` (nguyên tắc chung về hàm, đặt tên, lỗi, comment). Tài liệu này ghi phần riêng của Rust. Những gì `rustfmt` và `clippy` bắt được thì để công cụ bắt.
+> Supplements `docs/06-coding-standards.md` (general principles for functions, naming, errors, comments). This document covers what is specific to Rust. What `rustfmt` and `clippy` can catch, let the tools catch.
 
-## 1. Công cụ
+## 1. Tools
 
-- `cargo fmt` với cấu hình mặc định. CI chạy `cargo fmt --check`.
-- `cargo clippy --all-targets --locked -- -D warnings`: mọi cảnh báo là lỗi, kể cả trong test.
-- `--locked` ở CI và Docker: build đúng `Cargo.lock` đã commit. `Cargo.lock` luôn được commit (đây là ứng dụng, không phải thư viện).
-- Lint khai báo trong `Cargo.toml` để áp dụng cho mọi target:
+- `cargo fmt` with the default configuration. CI runs `cargo fmt --check`.
+- `cargo clippy --all-targets --locked -- -D warnings`: every warning is an error, including in tests.
+- `--locked` in CI and Docker: builds exactly the committed `Cargo.lock`. `Cargo.lock` is always committed (this is an application, not a library).
+- Lints are declared in `Cargo.toml` so they apply to every target:
 
 ```toml
 [lints.rust]
@@ -18,52 +18,52 @@ unwrap_used = "warn"
 expect_used = "warn"
 ```
 
-- Test và `main.rs` được phép `unwrap`/`expect`: đặt `#![allow(clippy::unwrap_used, clippy::expect_used)]` ở đầu file test, kèm comment lý do. Ngoài ra không dùng `#[allow(...)]` để cho qua.
+- Tests and `main.rs` may use `unwrap`/`expect`: put `#![allow(clippy::unwrap_used, clippy::expect_used)]` at the top of the test file, with a comment giving the reason. Otherwise do not use `#[allow(...)]` to get past a lint.
 
-## 2. Đặt tên
+## 2. Naming
 
-| Thành phần                 | Quy ước                                                                       | Ví dụ                              |
-| -------------------------- | ----------------------------------------------------------------------------- | ---------------------------------- |
-| Module, file, hàm, biến    | `snake_case`                                                                  | `routes/orders.rs`, `create_order` |
-| Kiểu, trait, biến thể enum | `UpperCamelCase`                                                              | `OrderStatus::Paid`                |
-| Hằng số                    | `UPPER_SNAKE_CASE`                                                            | `MAX_ITEMS_PER_ORDER`              |
-| Trường JSON                | theo hợp đồng API (`api-standards.md`), đổi bằng `#[serde(rename_all = ...)]` |                                    |
+| Item                                 | Convention                                                                                | Example                            |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------- |
+| Modules, files, functions, variables | `snake_case`                                                                              | `routes/orders.rs`, `create_order` |
+| Types, traits, enum variants         | `UpperCamelCase`                                                                          | `OrderStatus::Paid`                |
+| Constants                            | `UPPER_SNAKE_CASE`                                                                        | `MAX_ITEMS_PER_ORDER`              |
+| JSON fields                          | follow the API contract (`api-standards.md`), converted with `#[serde(rename_all = ...)]` |                                    |
 
-File Rust dùng `snake_case` (bắt buộc của ngôn ngữ), thay cho `kebab-case` ở lõi.
+Rust files use `snake_case` (required by the language) instead of the core's `kebab-case`.
 
-## 3. Lỗi
+## 3. Errors
 
-- **Không `unwrap()`, `expect()`, `panic!`, chỉ số `[i]` có thể vượt** trong code chạy ở production. Ngoại lệ: `main.rs` lúc khởi động (cấu hình sai thì dừng ngay) và test. Cảnh báo: Bản release đặt `panic = "abort"`: một panic trong bất kỳ handler nào làm **cả tiến trình** dừng, mọi request đang chạy bị cắt.
-- Hàm có thể lỗi trả `Result<T, E>` và dùng `?`. Mỗi module có lỗi riêng thì khai báo `enum` bằng `thiserror` (`ConfigError`, `AppError`), không dùng `String` hay `Box<dyn Error>` làm lỗi trong thư viện. `Box<dyn Error>` chỉ ở `main`.
-- Handler trả `Result<_, AppError>`. Lỗi thư viện (ví dụ `sqlx::Error`) vào `AppError` qua `#[from]`; lỗi nghiệp vụ là biến thể riêng (`NotFound`, `BadRequest(String)`, `Conflict`…). Cách ánh xạ sang HTTP: `api-standards.md` mục 3.
-- Không nuốt lỗi bằng `let _ = ...` hay `.ok()` khi lỗi có ý nghĩa. Bỏ qua có chủ đích thì comment lý do (ví dụ `.env` không bắt buộc).
-- Hàm nghiệp vụ trả lỗi có kiểu (`Result<Change, RejectReason>`), handler chuyển sang `AppError`.
+- **No `unwrap()`, `expect()`, `panic!`, or `[i]` indexing that can go out of bounds** in code that runs in production. Exceptions: `main.rs` at startup (stop immediately if the configuration is wrong) and tests. Warning: The release build sets `panic = "abort"`: a panic in any handler stops **the whole process**, and every running request is cut off.
+- Functions that can fail return `Result<T, E>` and use `?`. A module with its own errors declares an `enum` with `thiserror` (`ConfigError`, `AppError`); do not use `String` or `Box<dyn Error>` as an error in the library. `Box<dyn Error>` only in `main`.
+- Handlers return `Result<_, AppError>`. Library errors (for example `sqlx::Error`) enter `AppError` through `#[from]`; business errors are separate variants (`NotFound`, `BadRequest(String)`, `Conflict`…). How they map to HTTP: `api-standards.md` section 3.
+- Do not swallow errors with `let _ = ...` or `.ok()` when the error is meaningful. When ignoring one on purpose, comment the reason (for example `.env` is optional).
+- Business functions return typed errors (`Result<Change, RejectReason>`); the handler converts them to `AppError`.
 
-## 4. Kiểu dữ liệu
+## 4. Data types
 
-- **Newtype cho id và giá trị nghiệp vụ** để không truyền nhầm id này sang chỗ id kia:
+- **Newtypes for ids and business values**, so one id is not passed where another is expected:
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[sqlx(transparent)]
 pub struct OrderId(pub i64);
 
-/// Tiền tính bằng đồng (đơn vị nhỏ nhất), không dùng số thực.
+/// Money in dong (the smallest unit), never floating point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, sqlx::Type)]
 #[sqlx(transparent)]
 pub struct Money(pub i64);
 ```
 
-- **Trạng thái là `enum`**, không chuỗi rời rạc. Lưu xuống DB dạng chuỗi bằng `#[derive(sqlx::Type)] #[sqlx(rename_all = "snake_case")]`, kèm `CHECK` trong bảng.
-- Giá trị đã validate thì đổi sang kiểu đã kiểm (ví dụ `Phone`, `Email` có hàm `parse` trả `Result`). Bên trong chỉ nhận kiểu đã kiểm: "parse, don't validate".
-- Cộng trừ tiền dùng `checked_add`/`checked_sub` hoặc kiểm giới hạn trước; tràn số là lỗi, không để quấn vòng.
-- `Option` thay cho giá trị "rỗng" quy ước (`0`, `""`, `-1`).
+- **Status is an `enum`**, not loose strings. Store it in the DB as a string with `#[derive(sqlx::Type)] #[sqlx(rename_all = "snake_case")]`, with a `CHECK` in the table.
+- Once validated, convert a value to a checked type (for example `Phone`, `Email` with a `parse` function that returns `Result`). The inside accepts only checked types: "parse, don't validate".
+- Add and subtract money with `checked_add`/`checked_sub` or check the limits first; overflow is an error, do not let it wrap around.
+- `Option` instead of conventional "empty" values (`0`, `""`, `-1`).
 
-## 5. Logic nghiệp vụ thuần
+## 5. Pure business logic
 
-- Nằm trong module riêng của tính năng (`src/orders/`), không import `axum`, `sqlx`, `tokio`, không đọc env, không gọi `SystemTime::now()` hay `Utc::now()` bên trong: giờ hiện tại truyền vào làm tham số.
-- Nhận tham chiếu hoặc kiểu hẹp (chỉ các trường cần dùng), trả giá trị mới; không sửa dữ liệu đầu vào trừ khi tên hàm nói rõ.
-- Test ngay trong file:
+- Lives in the feature's own module (`src/orders/`), does not import `axum`, `sqlx`, `tokio`, does not read env, does not call `SystemTime::now()` or `Utc::now()` inside: the current time is passed in as a parameter.
+- Takes references or narrow types (only the fields it needs), returns new values; does not modify input data unless the function name says so.
+- Tests in the same file:
 
 ```rust
 #[cfg(test)]
@@ -79,16 +79,16 @@ mod tests {
 
 ## 6. Async
 
-- Không gọi hàm chặn (đọc file lớn, tính toán nặng, `std::thread::sleep`) trong handler. Cần thì `tokio::task::spawn_blocking`.
-- Không giữ `std::sync::Mutex` qua `.await`. Tránh trạng thái dùng chung trong bộ nhớ khi DB làm được.
-- Không `tokio::spawn` việc ghi dữ liệu quan trọng rồi bỏ mặc: tiến trình tắt là mất. Việc phải chắc chắn chạy thì ghi vào bảng rồi xử lý.
+- Do not call blocking functions (reading large files, heavy computation, `std::thread::sleep`) in a handler. When needed, use `tokio::task::spawn_blocking`.
+- Do not hold a `std::sync::Mutex` across `.await`. Avoid shared in-memory state when the DB can do the job.
+- Do not `tokio::spawn` an important data write and leave it unattended: when the process stops, it is lost. Work that must run for certain is written to a table and then processed.
 
-## 7. Log
+## 7. Logs
 
-- Dùng `tracing` (`info!`, `warn!`, `error!`) với trường có cấu trúc: `tracing::error!(error = %err, "database error")`. Không `println!`.
-- Không log dữ liệu cá nhân, token, header `Authorization`, body request (xem `security.md` mục 5).
+- Use `tracing` (`info!`, `warn!`, `error!`) with structured fields: `tracing::error!(error = %err, "database error")`. No `println!`.
+- Do not log personal data, tokens, the `Authorization` header or request bodies (see `security.md` section 5).
 
-## 8. Phụ thuộc
+## 8. Dependencies
 
-- Crate mới phải nói lý do trong PR, kiểm tra số lượt tải, người duy trì, lần phát hành gần nhất. Tắt `default-features` và chỉ bật feature cần dùng (như cách khai báo `sqlx`, `tokio`, `tower-http`).
-- Profile release ưu tiên file nhỏ cho VPS: `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `strip = true`.
+- A new crate needs its reason stated in the PR; check its downloads, maintainers and latest release. Turn off `default-features` and enable only the features needed (as `sqlx`, `tokio`, `tower-http` are declared).
+- The release profile favors a small file for the VPS: `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `strip = true`.

@@ -1,8 +1,8 @@
 import { Be_Vietnam_Pro } from "next/font/google";
 
 /**
- * Font tự host lúc build (next/font), không tải từ Google mỗi lần mở trang. Tối đa 3 độ đậm; dùng độ đậm nào thì
- * chỉ tải đúng độ đậm đó (docs/stack/performance-standards.md). Thư mục cache .vinext/fonts phải được commit.
+ * Font self-hosted at build time (next/font), not downloaded from Google on every page open. At most 3 weights; load
+ * only the weights in use (docs/stack/performance-standards.md). The cache folder .vinext/fonts must be committed.
  */
 export const fontSans = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],

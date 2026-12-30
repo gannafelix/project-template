@@ -8,16 +8,16 @@ paths:
   - "tests/**"
 ---
 
-# Khi sửa endpoint hay database
+# When changing endpoints or the database
 
-Chi tiết: `docs/stack/api-standards.md`, `docs/stack/database-standards.md`.
+Details: `docs/stack/api-standards.md`, `docs/stack/database-standards.md`.
 
-- Lỗi luôn trả JSON `{"error": "..."}` qua `AppError`; lỗi 500 không lộ chi tiết, nguyên nhân chỉ vào log.
-- Mọi input (body, query, path) deserialize vào struct có kiểu rồi validate ở biên trước khi đụng DB.
-- Giữ middleware giới hạn body và timeout cho mọi route. CORS chỉ liệt kê domain thật (`CORS_ORIGINS`), không `Any`. Server chỉ nghe `127.0.0.1`.
-- Truy vấn luôn có tham số (`.bind(...)` hoặc `query!`). Không `format!` để ghép SQL.
-- Mọi thay đổi schema là file mới `migrations/NNNN_ten.sql`. Không sửa migration đã chạy.
-- Nhiều lệnh ghi thì `pool.begin()`; transaction ngắn, bên trong chỉ dùng `tx`, không gọi mạng.
-- Chuyển trạng thái bằng `UPDATE ... WHERE id = ? AND status = ?` rồi kiểm `rows_affected()`. Bộ đếm tăng bằng SQL.
-- Tiền là `i64` (đơn vị nhỏ nhất), không `f64`. Thời gian lưu UTC, thống nhất một kiểu.
-- Mỗi endpoint có ca test: thiếu/sai xác thực, sai vai trò, id của người khác, body sai kiểu, body quá giới hạn.
+- Errors always return JSON `{"error": "..."}` through `AppError`; 500 errors do not reveal details, the cause goes only to the log.
+- All input (body, query, path) is deserialized into typed structs, then validated at the edge before touching the DB.
+- Keep the body limit and timeout middleware on every route. CORS lists only real domains (`CORS_ORIGINS`), no `Any`. The server listens only on `127.0.0.1`.
+- Queries are always parameterized (`.bind(...)` or `query!`). No `format!` to build SQL.
+- Every schema change is a new file `migrations/NNNN_name.sql`. Do not edit a migration that has already run.
+- For several write statements use `pool.begin()`; keep the transaction short, use only `tx` inside, no network calls.
+- Change state with `UPDATE ... WHERE id = ? AND status = ?`, then check `rows_affected()`. Increment counters in SQL.
+- Money is `i64` (smallest unit), not `f64`. Store time in UTC, using one type throughout.
+- Every endpoint has test cases: missing/wrong authentication, wrong role, someone else's id, wrong body type, body over the limit.

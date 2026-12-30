@@ -1,14 +1,14 @@
 # C4 Container: {{PROJECT_NAME}}
 
-> Theo khung của stack dotnet-postgres. Thêm worker, hàng đợi hay dịch vụ ngoài thì thêm khối và cập nhật tình trạng
-> trong [README](./README.md). Không có app Windows thì xóa khối `desktop`.
+> From the skeleton of the dotnet-postgres stack. When adding a worker, queue or external service, add a block and update
+> the status in the [README](./README.md). If there is no Windows app, delete the `desktop` block.
 
 ```mermaid
 flowchart LR
-  browser["Trình duyệt<br/><i>Người dùng web</i>"]
-  desktop["App Windows<br/><i>C#, WPF</i><br/>dùng chung logic Core"]
+  browser["Browser<br/><i>Web user</i>"]
+  desktop["Windows app<br/><i>C#, WPF</i><br/>shares the Core logic"]
 
-  subgraph vps["Máy chủ Ubuntu"]
+  subgraph vps["Ubuntu server"]
     caddy["Caddy<br/><i>Reverse proxy, HTTPS, HSTS</i>"]
     server["Server {{SLUG}}<br/><i>C#, ASP.NET Core</i><br/>Endpoint, ProblemDetails, health check"]
     db[("PostgreSQL<br/><i>Docker volume</i>")]
@@ -17,7 +17,7 @@ flowchart LR
   browser -->|"HTTPS"| caddy
   desktop -->|"HTTPS JSON"| caddy
   caddy -->|"HTTP 127.0.0.1:8080"| server
-  server -->|"EF Core, Npgsql, truy vấn có tham số"| db
+  server -->|"EF Core, Npgsql, parameterized queries"| db
 
   classDef external fill:#8a8a8a,stroke:#5c5c5c,color:#fff
   classDef internal fill:#1168bd,stroke:#0b4884,color:#fff
@@ -27,12 +27,12 @@ flowchart LR
   class db store
 ```
 
-| Khối        | Công nghệ             | Trách nhiệm                                                                     |
-| ----------- | --------------------- | ------------------------------------------------------------------------------- |
-| Caddy       | Caddy                 | Mở 80/443, cấp chứng chỉ, HSTS, chuyển tiếp vào server                          |
-| Server      | ASP.NET Core, EF Core | Validate, kiểm quyền, gọi logic thuần ở `src/Core/`, lỗi `ProblemDetails`       |
-| PostgreSQL  | PostgreSQL 18         | Dữ liệu chính; migration EF Core chạy khi server khởi động                      |
-| App Windows | WPF                   | Giao diện trên máy Windows, gọi API của server; quy tắc dùng chung nằm ở `Core` |
+| Block       | Technology            | Responsibility                                                                          |
+| ----------- | --------------------- | --------------------------------------------------------------------------------------- |
+| Caddy       | Caddy                 | Opens 80/443, issues certificates, HSTS, forwards to the server                         |
+| Server      | ASP.NET Core, EF Core | Validates, checks permissions, calls pure logic in `src/Core/`, `ProblemDetails` errors |
+| PostgreSQL  | PostgreSQL 18         | Main data; EF Core migrations run when the server starts                                |
+| Windows app | WPF                   | UI on Windows machines, calls the server's API; shared rules live in `Core`             |
 
-**Nguồn sự thật:** `src/Server/Program.cs`, `src/Server/Data/`, `docker-compose.yml`, `deploy/Caddyfile`,
+**Source of truth:** `src/Server/Program.cs`, `src/Server/Data/`, `docker-compose.yml`, `deploy/Caddyfile`,
 `docs/stack/architecture.md`.

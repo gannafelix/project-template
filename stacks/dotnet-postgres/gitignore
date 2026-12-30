@@ -5,5 +5,5 @@ TestResults/
 *.user
 .vs/
 .idea/
-# Báo cáo của Stryker.NET
+# Stryker.NET reports
 StrykerOutput/

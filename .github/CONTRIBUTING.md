@@ -1,25 +1,26 @@
-# Đóng góp cho template
+# Contributing to the template
 
-## Báo lỗi, đề xuất tính năng
+## Report bugs, suggest features
 
-Mở issue bằng một trong hai mẫu ở tab **Issues → New issue**: **Báo lỗi** hoặc **Đề xuất tính năng**. Issue trống bị
-tắt để đủ thông tin cần duyệt.
+Open an issue with one of the two forms under **Issues → New issue**: **Bug report** or **Feature request**. Blank issues
+are disabled so there is enough information to review.
 
-## Quy trình duyệt
+## Approval process
 
-| Nhãn               | Nghĩa                                                          |
-| ------------------ | -------------------------------------------------------------- |
-| `pending-approval` | Mẫu tự gắn khi tạo. Chủ repo chưa xem.                         |
-| `approved`         | Chủ repo đồng ý làm. Chỉ issue có nhãn này mới được nhận.      |
-| _(đóng)_           | Không làm: đóng kèm lý do (`wontfix`, `duplicate`, `invalid`). |
+| Label              | Meaning                                                                 |
+| ------------------ | ----------------------------------------------------------------------- |
+| `pending-approval` | Added by the form on creation. The repo owner has not looked yet.       |
+| `approved`         | The repo owner agrees. Only issues with this label can be taken.        |
+| _(closed)_         | Not doing it: closed with a reason (`wontfix`, `duplicate`, `invalid`). |
 
-Chủ repo duyệt: bỏ `pending-approval`, gắn `approved` (hoặc đóng issue). Cần hỏi thêm thì comment, giữ `pending-approval`.
+The repo owner approves by removing `pending-approval` and adding `approved` (or closes the issue). If more information is
+needed, they comment and keep `pending-approval`.
 
-## Mở PR
+## Open a PR
 
-1. Chờ issue có `approved`. PR cho issue chưa duyệt có thể bị đóng.
-2. Fork, tạo nhánh `<loai>/<ten>` (ví dụ `fix/init-gitignore`, `feat/stack-go`), không đẩy thẳng `main`.
-3. Chạy `node --test tools/*.test.mjs`; đụng stack thì chạy `node tools/test-stack.mjs <stack>`.
-4. Mở PR vào `main`, ghi `Closes #<số issue>` trong mô tả. Chủ repo review và gộp.
+1. Wait for the issue to be `approved`. PRs for unapproved issues may be closed.
+2. Fork and create a branch `<type>/<name>` (for example `fix/init-gitignore`, `feat/stack-go`); do not push directly to `main`.
+3. Run `node --test tools/*.test.mjs`; if you touched a stack, run `node tools/test-stack.mjs <stack>`.
+4. Open a PR into `main` with `Closes #<issue number>` in the description. The repo owner reviews and merges.
 
-Thêm stack mới: xem `stacks/_mau/README.md`.
+Adding a stack: see `stacks/_mau/README.md`.

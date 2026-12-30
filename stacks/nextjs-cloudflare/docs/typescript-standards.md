@@ -1,108 +1,108 @@
-# Quy chuẩn TypeScript, ESLint, React (stack nextjs-cloudflare)
+# TypeScript, ESLint, React standards (stack nextjs-cloudflare)
 
-> Bổ sung cho `docs/06-coding-standards.md` (nguyên tắc chung, đặt tên, hàm, xử lý lỗi, comment). Tài liệu này ghi phần riêng của TypeScript và công cụ.
-> Những gì máy kiểm tra được thì để máy kiểm tra (ESLint, Prettier, TypeScript, test, CI).
+> Extends `docs/06-coding-standards.md` (general principles, naming, functions, error handling, comments). This document covers the part specific to TypeScript and the tools.
+> What machines can check, let machines check (ESLint, Prettier, TypeScript, tests, CI).
 
 ## 1. TypeScript
 
-- `strict: true`. Không tắt các cờ an toàn.
-- **Cấm `any`.** Dữ liệu chưa rõ kiểu thì dùng `unknown`, rồi thu hẹp bằng Zod hoặc type guard.
-- Không dùng `as` để ép kiểu cho qua lỗi. Chỉ dùng `as` ở biên, kèm lý do.
-- Không dùng `!` (non-null assertion), trừ khi đã chứng minh được giá trị chắc chắn có. Ưu tiên kiểm tra rồi `throw`.
-- Giá trị cố định dùng **union literal** hoặc `as const` (ví dụ `ORDER_STATUSES`). Không dùng chuỗi rời rạc rải khắp code.
-- Kiểu của hàm export phải rõ ràng. Hàm nội bộ để TypeScript tự suy ra.
-- Kiểu dữ liệu từ DB lấy bằng `typeof table.$inferSelect`. Không định nghĩa lại bằng tay.
-- Hàm nhận kiểu dữ liệu hẹp (`Pick<Order, "id" | "status">`) thay vì cả object.
-- Kiểu `env` của Worker sinh tự động bằng `cf workers types` (script `typegen`). Không ép `env as unknown as X`.
-- `packages/core` chỉ dùng kiểu có ở cả Node lẫn Workers. Kiểu riêng của DOM (`JsonWebKey`…) thì tự khai báo, vì package khác typecheck mã nguồn core mà không bật thư viện DOM.
+- `strict: true`. Do not turn off the safety flags.
+- **`any` is forbidden.** For data of unknown type use `unknown`, then narrow it with Zod or a type guard.
+- Do not use `as` to cast an error away. Use `as` only at the edges, with a reason.
+- Do not use `!` (non-null assertion), unless the value is proven to exist. Prefer checking and then `throw`.
+- Fixed values use a **union literal** or `as const` (for example `ORDER_STATUSES`). Do not scatter loose strings across the code.
+- Exported functions must have explicit types. Let TypeScript infer the types of internal functions.
+- Get data types from the DB with `typeof table.$inferSelect`. Do not redefine them by hand.
+- Functions take narrow types (`Pick<Order, "id" | "status">`) instead of the whole object.
+- The Worker's `env` type is generated automatically with `cf workers types` (the `typegen` script). Do not cast `env as unknown as X`.
+- `packages/core` uses only types that exist in both Node and Workers. Declare DOM-specific types (`JsonWebKey`…) yourself, because other packages typecheck the core source without enabling the DOM library.
 
-## 2. Phiên bản
+## 2. Versions
 
-- **Ghim phiên bản TypeScript** theo bản typescript-eslint hỗ trợ (ví dụ `~6.0.x` khi typescript-eslint chưa hỗ trợ bản major mới). Chỉ nâng khi typescript-eslint hỗ trợ.
-- Xem `peerDependencies` trước khi thêm plugin ESLint: plugin chưa hỗ trợ bản ESLint đang dùng thì không thêm.
+- **Pin the TypeScript version** to what typescript-eslint supports (for example `~6.0.x` while typescript-eslint does not support the new major version). Upgrade only when typescript-eslint supports it.
+- Look at `peerDependencies` before adding an ESLint plugin: if the plugin does not support the ESLint version in use, do not add it.
 
 ## 3. ESLint
 
-Cấu hình phẳng (`eslint.config.js`) với `typescript-eslint` `strictTypeChecked` + `stylisticTypeChecked`, `eslint-plugin-react-hooks`, `eslint-config-prettier`.
+Flat config (`eslint.config.js`) with `typescript-eslint` `strictTypeChecked` + `stylisticTypeChecked`, `eslint-plugin-react-hooks`, `eslint-config-prettier`.
 
-### 3.1 Quy tắc quan trọng đang bật
+### 3.1 Important rules that are on
 
-| Quy tắc                                                         | Vì sao                                                          |
-| --------------------------------------------------------------- | --------------------------------------------------------------- |
-| `@typescript-eslint/no-explicit-any`                            | Cấm `any`                                                       |
-| `@typescript-eslint/no-floating-promises`                       | Quên `await` là nguồn bug phổ biến trên Workers                 |
-| `@typescript-eslint/no-non-null-assertion`                      | Hạn chế `!`                                                     |
-| `@typescript-eslint/switch-exhaustiveness-check`                | Thêm trạng thái mới thì mọi `switch` phải xử lý                 |
-| `@typescript-eslint/consistent-type-imports`                    | `import { type X }` nhất quán                                   |
-| `@typescript-eslint/no-unused-vars`                             | Cho phép tiền tố `_` cho tham số cố ý bỏ                        |
-| `@typescript-eslint/restrict-template-expressions`              | Chỉ cho số trong template string                                |
-| `@typescript-eslint/no-deprecated`                              | Bắt API đã bỏ (ví dụ `FormEvent` của React 19)                  |
-| `@typescript-eslint/no-base-to-string`                          | Bắt `String(form.get("x"))` (có thể là `File`)                  |
-| `max-params: 3`, `max-depth: 3`                                 | Hàm ngắn, ít lồng (`docs/06`)                                   |
-| `max-lines` (khoảng 250, file trong `apps/`)                    | Component khoảng 200 dòng                                       |
-| `no-restricted-imports`                                         | Giữ ranh giới package và phân tầng component                    |
-| `no-restricted-syntax`                                          | Chặn màu thô, chữ hiển thị viết cứng, `dangerouslySetInnerHTML` |
-| `react-hooks/*`                                                 | Dùng hook đúng cách, kể cả `set-state-in-effect`                |
-| `eqeqeq`, `no-console` (cho phép `warn`, `error`; tắt ở script) | Nhất quán, không để log rác                                     |
+| Rule                                                            | Why                                                                      |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `@typescript-eslint/no-explicit-any`                            | Forbids `any`                                                            |
+| `@typescript-eslint/no-floating-promises`                       | A forgotten `await` is a common source of bugs on Workers                |
+| `@typescript-eslint/no-non-null-assertion`                      | Limits `!`                                                               |
+| `@typescript-eslint/switch-exhaustiveness-check`                | When a new status is added, every `switch` must handle it                |
+| `@typescript-eslint/consistent-type-imports`                    | Consistent `import { type X }`                                           |
+| `@typescript-eslint/no-unused-vars`                             | Allows the `_` prefix for intentionally unused parameters                |
+| `@typescript-eslint/restrict-template-expressions`              | Allows only numbers in template strings                                  |
+| `@typescript-eslint/no-deprecated`                              | Catches deprecated APIs (for example React 19's `FormEvent`)             |
+| `@typescript-eslint/no-base-to-string`                          | Catches `String(form.get("x"))` (it may be a `File`)                     |
+| `max-params: 3`, `max-depth: 3`                                 | Short functions, little nesting (`docs/06`)                              |
+| `max-lines` (about 250, files in `apps/`)                       | Components of about 200 lines                                            |
+| `no-restricted-imports`                                         | Keeps package boundaries and component layers                            |
+| `no-restricted-syntax`                                          | Blocks raw colors, hardcoded user-facing text, `dangerouslySetInnerHTML` |
+| `react-hooks/*`                                                 | Correct use of hooks, including `set-state-in-effect`                    |
+| `eqeqeq`, `no-console` (allows `warn`, `error`; off in scripts) | Consistency, no leftover junk logs                                       |
 
-### 3.2 Ranh giới bằng `no-restricted-imports`
+### 3.2 Boundaries with `no-restricted-imports`
 
-| File                      | Chặn                                                                       |
+| Files                     | Blocked                                                                    |
 | ------------------------- | -------------------------------------------------------------------------- |
-| Mọi file                  | `@app/*/src/*` (import sâu vào package)                                    |
+| All files                 | `@app/*/src/*` (deep imports into a package)                               |
 | `packages/core/**`        | `@app/*`, `cloudflare:*`, `react`, `react-dom`, `drizzle-orm*`, `postgres` |
-| `packages/db/**`          | `react`, `react-dom`, `cloudflare:*`, các app                              |
+| `packages/db/**`          | `react`, `react-dom`, `cloudflare:*`, the apps                             |
 | `apps/*/components/**`    | `@/features/*`, `@/app/*`                                                  |
-| `apps/*/components/ui/**` | Mọi thứ ngoài `components/ui` và `lib/`                                    |
+| `apps/*/components/ui/**` | Everything except `components/ui` and `lib/`                               |
 | `apps/*/features/**`      | `@/app/*`                                                                  |
 
-Giữa các tính năng: `features/<a>` chỉ import `index`, `queries`, `actions`, `schemas`, `types` của `features/<b>` (`stack.json` → `boundaries.public`), không import `components/` hay file bên trong. Chặn bằng `scripts/check-boundaries.mjs` (hook Stop và CI), không bằng ESLint, vì luật phụ thuộc vào tính năng của chính file đang import.
+Between features: `features/<a>` imports only `index`, `queries`, `actions`, `schemas`, `types` of `features/<b>` (`stack.json` → `boundaries.public`), not `components/` or inner files. This is blocked by `scripts/check-boundaries.mjs` (Stop hook and CI), not by ESLint, because the rule depends on the feature of the importing file itself.
 
-### 3.3 Chặn bằng `no-restricted-syntax`
+### 3.3 Blocking with `no-restricted-syntax`
 
-- **Màu thô:** class màu mặc định của Tailwind (`bg-blue-600`, `text-slate-500`, `text-white`…) và mã màu trong giá trị tùy ý (`bg-[#...]`, `rgba(`). Kiểm cả chuỗi thường lẫn template literal (`cva`, `cn(\`…\`)`).
-- **Chữ hiển thị viết cứng:** `JSXText` có chữ cái, và chuỗi trong `placeholder`, `title`, `alt`, `aria-label`, `label`, `description`. Miễn cho `components/ui/**` và `content/**`.
-- **`dangerouslySetInnerHTML`:** chặn mọi nơi, chỉ miễn cho component JSON-LD.
-- Quy tắc riêng một app (ví dụ chặn độ đậm chữ không tải): `no-restricted-syntax` **ghi đè chứ không cộng dồn**, nên khai báo lại cả bộ cho app đó.
-- Kiểm tra token màu có khai báo thật: script riêng chạy trong `pnpm lint` (ESLint không biết token nào có trong `@theme`).
+- **Raw colors:** Tailwind default color classes (`bg-blue-600`, `text-slate-500`, `text-white`…) and color codes in arbitrary values (`bg-[#...]`, `rgba(`). Checks both plain strings and template literals (`cva`, `cn(\`…\`)`).
+- **Hardcoded user-facing text:** `JSXText` that contains letters, and strings in `placeholder`, `title`, `alt`, `aria-label`, `label`, `description`. `components/ui/**` and `content/**` are exempt.
+- **`dangerouslySetInnerHTML`:** blocked everywhere, only the JSON-LD component is exempt.
+- Rules for a single app (for example blocking font weights that are not loaded): `no-restricted-syntax` **overrides, it does not accumulate**, so declare the whole set again for that app.
+- Checking that color tokens are really declared: a separate script that runs in `pnpm lint` (ESLint does not know which tokens exist in `@theme`).
 
-### 3.4 Bỏ qua thư mục tự sinh
+### 3.4 Ignoring generated folders
 
-ESLint và Prettier bỏ qua: `node_modules`, `dist`, `.vinext`, `.next`, `.cloudflare`, `drizzle` (migration), `next-env.d.ts`. Công cụ sinh thêm thư mục mới thì thêm vào danh sách bỏ qua.
+ESLint and Prettier ignore: `node_modules`, `dist`, `.vinext`, `.next`, `.cloudflare`, `drizzle` (migrations), `next-env.d.ts`. When a tool generates a new folder, add it to the ignore list.
 
-### 3.5 Không tắt quy tắc
+### 3.5 Do not turn rules off
 
-Không `eslint-disable`, không `@ts-ignore` để cho qua. File test được nới `max-params` và `no-non-null-assertion`. File script/config được tắt `no-console`.
+No `eslint-disable`, no `@ts-ignore` to get past a check. Test files have `max-params` and `no-non-null-assertion` relaxed. Script/config files may turn off `no-console`.
 
 ## 4. React
 
-- Mặc định **Server Component**. Chỉ thêm `"use client"` khi cần tương tác (state, sự kiện, hook trình duyệt).
-- Form dùng `<form action={fn}>` nhận `FormData`, không dùng `onSubmit` + event.
-- Đọc `FormData` bằng hàm kiểm tra `typeof === "string"`, không `String(form.get(...))`.
-- Không `setState` đồng bộ trong `useEffect`. Kết quả của action xử lý ngay trong `startTransition`.
-- File `"use server"` chỉ export `async function` khai báo trực tiếp (không `export const x = factory()`).
-- File `"use client"` chỉ export component. Hằng số dùng chung đặt ở `packages/core`: giá trị export từ module client chỉ là tham chiếu ở server.
-- Giá trị đọc từ `ref` dùng sau `await` thì đọc lại sau `await`.
-- Không định nghĩa component bên trong component khác. `key` dùng id ổn định, không dùng index.
-- API web mới (ví dụ `URLSearchParams.size`) phải tra caniuse nếu người dùng có máy cũ.
+- **Server Component** by default. Add `"use client"` only when interaction is needed (state, events, browser hooks).
+- Forms use `<form action={fn}>` receiving `FormData`, not `onSubmit` + event.
+- Read `FormData` with a function that checks `typeof === "string"`, not `String(form.get(...))`.
+- No synchronous `setState` in `useEffect`. Handle the result of an action right inside `startTransition`.
+- `"use server"` files export only directly declared `async function`s (not `export const x = factory()`).
+- `"use client"` files export only components. Shared constants go in `packages/core`: on the server, a value exported from a client module is only a reference.
+- If a value read from a `ref` is used after an `await`, read it again after the `await`.
+- Do not define a component inside another component. `key` uses a stable id, not the index.
+- New web APIs (for example `URLSearchParams.size`) must be checked on caniuse if users have old devices.
 
-## 5. Công cụ tự động
+## 5. Automated tools
 
-| Lệnh             | Việc                                                                 |
-| ---------------- | -------------------------------------------------------------------- |
-| `pnpm format`    | Prettier (kèm `prettier-plugin-tailwindcss` sắp xếp class)           |
-| `pnpm typegen`   | Sinh kiểu `env` của Worker. Phải chạy **trước** lint ở máy mới clone |
-| `pnpm lint`      | ESLint có kiểm tra kiểu + script kiểm token màu                      |
-| `pnpm typecheck` | `tsc --noEmit` trên mọi package (và e2e)                             |
-| `pnpm test`      | Vitest                                                               |
-| `pnpm check`     | `format:check` → `typegen` → `lint` → `typecheck` → `test`           |
+| Command          | What it does                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `pnpm format`    | Prettier (with `prettier-plugin-tailwindcss` sorting classes)                            |
+| `pnpm typegen`   | Generates the Worker's `env` types. Must run **before** lint on a freshly cloned machine |
+| `pnpm lint`      | Type-aware ESLint + the script that checks color tokens                                  |
+| `pnpm typecheck` | `tsc --noEmit` on every package (and e2e)                                                |
+| `pnpm test`      | Vitest                                                                                   |
+| `pnpm check`     | `format:check` → `typegen` → `lint` → `typecheck` → `test`                               |
 
-- **Git hook pre-commit (lint-staged):** trước mỗi commit, Prettier và `eslint --fix` cho file thay đổi.
-- **CI:** mọi PR chạy `pnpm install --frozen-lockfile`, `pnpm check`, build, e2e.
+- **Pre-commit Git hook (lint-staged):** before each commit, Prettier and `eslint --fix` for changed files.
+- **CI:** every PR runs `pnpm install --frozen-lockfile`, `pnpm check`, build, e2e.
 
-## 6. Kiểm thử
+## 6. Testing
 
-- `packages/core`: unit test cho mọi hàm có nhánh logic (Vitest). Nhanh, không mạng.
-- `packages/db`: test tích hợp trên Postgres thật (`*.integration.test.ts`), xem `docs/stack/database-standards.md` mục 11.
-- Luồng chính: Playwright (`e2e/`), kèm kiểm tra tiếp cận bằng `@axe-core/playwright`.
-- Test e2e gắn thẻ: `@build` chỉ chạy trên bản build (ngân sách JS), `@dev-server` chỉ chạy trên dev server (cần dữ liệu vừa tạo hiện ngay, không qua cache). Xem `docs/stack/known-issues.md` R18.
+- `packages/core`: unit tests for every function with branching logic (Vitest). Fast, no network.
+- `packages/db`: integration tests on a real Postgres (`*.integration.test.ts`), see `docs/stack/database-standards.md` section 11.
+- Main flows: Playwright (`e2e/`), with accessibility checks using `@axe-core/playwright`.
+- E2e tests are tagged: `@build` runs only on the production build (JS budget), `@dev-server` runs only on the dev server (needs newly created data to show immediately, not through the cache). See `docs/stack/known-issues.md` R18.

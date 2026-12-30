@@ -8,5 +8,5 @@ playwright-report/
 test-results/
 .stryker-tmp/
 reports/
-# File kiểu do Next tự sinh lại mỗi lần chạy (git cũng bỏ qua)
+# Type file that Next regenerates on every run (git ignores it too)
 next-env.d.ts

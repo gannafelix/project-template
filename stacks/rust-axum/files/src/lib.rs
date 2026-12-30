@@ -36,7 +36,8 @@ pub fn app(state: AppState, config: &Config) -> Router {
     with_middleware(routes::router().with_state(state), config)
 }
 
-/// Middleware stack (outermost layer listed last). Tách khỏi `app()` để test gắn được route giả (ví dụ route panic).
+/// Middleware stack (outermost layer listed last). Separate from `app()` so tests can attach fake routes (for example
+/// one that panics).
 fn with_middleware(router: Router, config: &Config) -> Router {
     let origins: Vec<HeaderValue> = config
         .cors_origins
@@ -60,8 +61,8 @@ fn with_middleware(router: Router, config: &Config) -> Router {
             StatusCode::REQUEST_TIMEOUT,
             config.request_timeout,
         ))
-        // Một handler panic chỉ hỏng request đó (500), không kéo theo các request khác. Phản hồi chữ thuần của layer
-        // này được `json_errors` bên ngoài đổi thành `{"error"}`; nội dung panic chỉ vào log.
+        // A handler panic breaks only that request (500), not the others. This layer's plain-text response is turned
+        // into `{"error"}` by `json_errors` outside it; the panic message goes only to the log.
         .layer(CatchPanicLayer::new())
         .layer(axum::middleware::map_response(middleware::json_errors))
         .layer(CompressionLayer::new())
@@ -74,14 +75,14 @@ fn with_middleware(router: Router, config: &Config) -> Router {
             header::REFERRER_POLICY,
             HeaderValue::from_static("no-referrer"),
         ))
-        // API trả dữ liệu, không trả tài nguyên tĩnh: mặc định không cho trình duyệt/proxy lưu cache. Route nào cần
-        // cache thì tự đặt `Cache-Control`, layer này không ghi đè.
+        // The API returns data, not static assets: by default browsers/proxies may not cache it. A route that needs
+        // caching sets `Cache-Control` itself; this layer does not override it.
         .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             HeaderValue::from_static("no-store"),
         ))
         .layer(PropagateRequestIdLayer::new(REQUEST_ID))
-        // Mặc định của tower-http là mức DEBUG, bị `RUST_LOG=tower_http=info` lọc mất: không có log request nào.
+        // tower-http defaults to DEBUG level, which `RUST_LOG=tower_http=info` filters out: no request logs at all.
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(middleware::request_span)
@@ -92,16 +93,16 @@ fn with_middleware(router: Router, config: &Config) -> Router {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)] // Test: hỏng thì panic chính là báo đỏ.
+    #![allow(clippy::unwrap_used, clippy::expect_used)] // Tests: a panic is the failure report.
 
     use super::*;
     use axum::{body::Body, http::Request, routing::get};
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
-    /// Route giả cố tình panic để kiểm `CatchPanicLayer`.
+    /// Fake route that panics on purpose to check `CatchPanicLayer`.
     async fn boom() -> &'static str {
-        panic!("lỗi giả trong handler")
+        panic!("fake error in handler")
     }
 
     #[tokio::test]

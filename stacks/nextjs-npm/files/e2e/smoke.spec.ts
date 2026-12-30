@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("trang chủ có đúng một h1 và không lỗi JavaScript", async ({ page }) => {
+test("the home page has exactly one h1 and no JavaScript errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const response = await page.goto("/");
@@ -9,7 +9,7 @@ test("trang chủ có đúng một h1 và không lỗi JavaScript", async ({ pag
   expect(errors).toEqual([]);
 });
 
-test("trang không tồn tại trả 404", async ({ page }) => {
+test("a page that does not exist returns 404", async ({ page }) => {
   const response = await page.goto("/khong-ton-tai-trang-nay");
   expect(response?.status()).toBe(404);
 });

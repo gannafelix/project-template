@@ -1,119 +1,119 @@
-# Kiến trúc kỹ thuật (stack nextjs-npm)
+# Technical architecture (stack nextjs-npm)
 
-> Bổ sung cho `docs/06-coding-standards.md` (kiến trúc chung: Functional Core / Imperative Shell). Tài liệu này ghi phần riêng của stack: một app Next.js đơn lẻ, không database.
+> Adds to `docs/06-coding-standards.md` (general architecture: Functional Core / Imperative Shell). This document covers the stack-specific part: a single Next.js app, no database.
 
-## 1. Nguyên tắc
+## 1. Principles
 
-1. **Gọn:** một app, một `package.json`. Chỉ thêm thành phần khi có nhu cầu thật.
-2. **Trang công khai render ở server**, prerender được thì prerender, có dữ liệu có cấu trúc.
-3. **Nội dung tách khỏi giao diện:** component nhận dữ liệu qua props; nguồn dữ liệu (file `content/` hôm nay, CMS/API ngày mai) đổi được mà không sửa component.
-4. **Đọc docs của Next trong `node_modules/next/dist/docs/` trước khi dùng API của Next.** Bản mới có thay đổi phá vỡ.
+1. **Lean:** one app, one `package.json`. Add a component only when there is a real need.
+2. **Public pages render on the server**, are prerendered when possible, and have structured data.
+3. **Content is separate from UI:** components receive data through props; the data source (`content/` files today, a CMS/API tomorrow) can change without changing components.
+4. **Read the Next docs in `node_modules/next/dist/docs/` before using a Next API.** Recent versions have breaking changes.
 
-## 2. Công nghệ
+## 2. Technology
 
-| Lớp          | Công nghệ                                                                      | Ghi chú                              |
-| ------------ | ------------------------------------------------------------------------------ | ------------------------------------ |
-| Framework    | Next.js (App Router, bản mới)                                                  | Cấu hình ở `next.config.ts`          |
-| Ngôn ngữ     | TypeScript (strict)                                                            |                                      |
-| Giao diện    | React 19, Tailwind CSS, CSS viết tay trong `styles/`                           | Mobile-first                         |
-| Dữ liệu      | File `content/*.ts` có kiểu, hoặc API backend riêng                            | App không nối database               |
-| Kiểm đầu vào | Zod (ở server: form, dữ liệu API trả về)                                       | Không đưa zod vào bundle trình duyệt |
-| Kiểm thử     | Vitest (logic thuần ở `lib/`), Playwright (e2e trên bản build)                 |                                      |
-| Công cụ      | Prettier, ESLint (`strictTypeChecked` + `eslint-config-next`)                  |                                      |
-| Quản lý gói  | npm (`package-lock.json` luôn commit, CI dùng `npm ci`)                        |                                      |
-| Triển khai   | `next build` + `next start` (Node server), hoặc xuất tĩnh nếu không cần server | Xem mục 6                            |
+| Layer            | Technology                                                                         | Notes                              |
+| ---------------- | ---------------------------------------------------------------------------------- | ---------------------------------- |
+| Framework        | Next.js (App Router, recent version)                                               | Configured in `next.config.ts`     |
+| Language         | TypeScript (strict)                                                                |                                    |
+| UI               | React 19, Tailwind CSS, handwritten CSS in `styles/`                               | Mobile-first                       |
+| Data             | Typed `content/*.ts` files, or a separate backend API                              | The app connects to no database    |
+| Input validation | Zod (on the server: forms, data returned by APIs)                                  | Keep zod out of the browser bundle |
+| Testing          | Vitest (pure logic in `lib/`), Playwright (e2e on the build)                       |                                    |
+| Tools            | Prettier, ESLint (`strictTypeChecked` + `eslint-config-next`)                      |                                    |
+| Package manager  | npm (`package-lock.json` is always committed, CI uses `npm ci`)                    |                                    |
+| Deployment       | `next build` + `next start` (Node server), or static export if no server is needed | See section 6                      |
 
-## 3. Cấu trúc thư mục
+## 3. Folder structure
 
 ```
 app/
-├─ layout.tsx               # <html lang>, font, metadata gốc (metadataBase), CSS toàn cục
-├─ (site)/layout.tsx        # khung chung của trang công khai: header, footer
-├─ (site)/page.tsx          # trang chủ
-├─ (site)/<muc>/[slug]/     # trang chi tiết, prerender từ danh sách trong lib/
+├─ layout.tsx               # <html lang>, fonts, root metadata (metadataBase), global CSS
+├─ (site)/layout.tsx        # shared frame of public pages: header, footer
+├─ (site)/page.tsx          # home page
+├─ (site)/<section>/[slug]/ # detail pages, prerendered from the list in lib/
 ├─ not-found.tsx, sitemap.ts, robots.ts
 components/
-├─ ui/                      # khối dựng chung, không biết nội dung trang nào
-├─ layout/                  # header, footer, khung trang
-└─ <khu>/                   # một file một khối của trang (home/, post/…)
-content/                    # dữ liệu trang + chữ hiển thị: home.ts, posts/<slug>.ts…
-types/                      # kiểu của nội dung
-lib/                        # helper: định dạng, route, tra cứu nội dung, site (SITE_URL)
-styles/                     # CSS viết tay: tokens.css, base.css, từng khu…
-public/                     # ảnh, icon tĩnh
+├─ ui/                      # shared building blocks, know nothing about any page's content
+├─ layout/                  # header, footer, page frame
+└─ <area>/                  # one file per page block (home/, post/…)
+content/                    # page data + user-facing text: home.ts, posts/<slug>.ts…
+types/                      # content types
+lib/                        # helpers: formatting, routes, content lookup, site (SITE_URL)
+styles/                     # handwritten CSS: tokens.css, base.css, one per area…
+public/                     # static images, icons
 e2e/                        # Playwright
 ```
 
-- `app/**/page.tsx` chỉ nhận params, lấy dữ liệu (từ `lib/` hoặc API), ghép component. Không chứa logic định dạng hay tra cứu.
-- Route group `(site)` gom các trang dùng chung khung. Thư mục route đặt tên tiếng Việt không dấu.
-- Component chỉ dùng ở một khu thì để trong khu đó; khu thứ hai cần đến mới chuyển xuống `components/ui/`.
+- `app/**/page.tsx` only takes params, gets data (from `lib/` or an API) and composes components. It contains no formatting or lookup logic.
+- The `(site)` route group collects pages that share a frame. Route folders are named in Vietnamese without diacritics.
+- A component used in only one area stays in that area; move it down to `components/ui/` only when a second area needs it.
 
-### 3.1 Lõi thuần và vỏ
+### 3.1 Pure core and shell
 
-| Nơi                         | Chứa gì                                                                                          | Không được chứa                                         |
-| --------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| `lib/*.ts` (thuần)          | Định dạng, dựng URL, tra cứu nội dung, dựng JSON-LD, kiểm dữ liệu. Giờ hiện tại nhận làm tham số | DOM, `process.env`, `fetch`, `new Date()` bên trong hàm |
-| `lib/site.ts`               | Đọc `NEXT_PUBLIC_SITE_URL` một lần, xuất `SITE_URL` và `absUrl()`                                | Logic khác                                              |
-| `lib/<api>.ts` (nếu có API) | Gọi API backend: `fetch` có thời hạn, kiểm kết quả bằng Zod, trả kiểu từ `types/`                | Giao diện                                               |
-| `lib/use-*.ts`, helper DOM  | Hook, helper chạm trình duyệt (cuộn, đo kích thước)                                              | Được import từ Server Component                         |
+| Location                    | Contains                                                                                                              | Must not contain                                           |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `lib/*.ts` (pure)           | Formatting, URL building, content lookup, JSON-LD building, data validation. The current time is taken as a parameter | DOM, `process.env`, `fetch`, `new Date()` inside functions |
+| `lib/site.ts`               | Reads `NEXT_PUBLIC_SITE_URL` once, exports `SITE_URL` and `absUrl()`                                                  | Other logic                                                |
+| `lib/<api>.ts` (if any API) | Calls the backend API: `fetch` with a timeout, validates the result with Zod, returns types from `types/`             | UI                                                         |
+| `lib/use-*.ts`, DOM helpers | Hooks, helpers that touch the browser (scrolling, measuring)                                                          | Being imported from a Server Component                     |
 
-Hàm thuần có test `*.test.ts` cạnh file. Helper chạm env, mạng hay DOM tách file riêng để phần thuần test được không cần giả lập.
+Pure functions have a `*.test.ts` test next to the file. Helpers that touch env, network or DOM go in separate files so the pure part can be tested without mocking.
 
-### 3.2 Thêm một mục nội dung (ví dụ bài viết)
+### 3.2 Adding a content item (for example a post)
 
-1. Chép một file mẫu trong `content/posts/`, điền nội dung đúng kiểu ở `types/post.ts`.
-2. Thêm vào danh sách trong `lib/posts.ts`. Route chi tiết dùng danh sách này trong `generateStaticParams`, sitemap cũng đọc từ đây.
-3. Chạy `npm run check` và mở trang ở dev server.
+1. Copy a sample file in `content/posts/`, fill in content matching the type in `types/post.ts`.
+2. Add it to the list in `lib/posts.ts`. The detail route uses this list in `generateStaticParams`, and the sitemap reads from it too.
+3. Run `npm run check` and open the page on the dev server.
 
-## 4. Dữ liệu
+## 4. Data
 
-### 4.1 Từ `content/`
+### 4.1 From `content/`
 
-- Mỗi file `content/*.ts` export hằng có kiểu (`satisfies` hoặc chú thích kiểu từ `types/`). Không logic, không import component.
-- Văn bản nội dung giàu định dạng: giới hạn cú pháp (ví dụ chỉ `**đậm**` và `[link](/duong-dan)`), parse bằng hàm thuần ở `lib/` có test. Không nhận HTML thô.
+- Each `content/*.ts` file exports a typed constant (`satisfies` or a type annotation from `types/`). No logic, no component imports.
+- Rich text content: limit the syntax (for example only `**bold**` and `[link](/path)`), parse it with a tested pure function in `lib/`. Do not accept raw HTML.
 
-### 4.2 Từ API backend
+### 4.2 From a backend API
 
-- Gọi ở server (Server Component, route handler, server action). Không gọi API có khóa bí mật từ trình duyệt.
-- Mọi `fetch` có thời hạn (`AbortSignal.timeout(...)`) và kiểm kết quả bằng Zod ở biên. Lỗi thì hiện trạng thái lỗi thân thiện, không lộ chi tiết.
-- Cache theo cơ chế của bản Next đang dùng (mục 5). Đọc docs cache trong `node_modules/next/dist/docs/` trước khi cấu hình.
-- Ghi (form) qua server action hoặc route handler: validate bằng Zod → gọi API backend. Kiểm quyền thuộc về backend, nhưng app vẫn không gửi thứ người dùng không được gửi.
+- Call it on the server (Server Component, route handler, server action). Do not call an API that needs a secret key from the browser.
+- Every `fetch` has a timeout (`AbortSignal.timeout(...)`) and its result is validated with Zod at the edge. On error, show a friendly error state without revealing details.
+- Cache using the mechanism of the Next version in use (section 5). Read the caching docs in `node_modules/next/dist/docs/` before configuring.
+- Writes (forms) go through a server action or route handler: validate with Zod → call the backend API. Permission checks belong to the backend, but the app still does not send anything the user is not allowed to send.
 
-## 5. Render và cache
+## 5. Rendering and caching
 
-| Trang                                    | Cách render                                                           |
-| ---------------------------------------- | --------------------------------------------------------------------- |
-| Trang nội dung tĩnh (chủ, giới thiệu)    | Prerender lúc build                                                   |
-| Trang chi tiết từ danh sách trong `lib/` | `generateStaticParams` trả mọi slug, prerender lúc build              |
-| Trang đọc API thay đổi thường xuyên      | Cache có thời hạn theo cơ chế của Next, hoặc động khi cần dữ liệu mới |
-| Trang đọc cookie, header, `searchParams` | Động; phần đọc dữ liệu request bọc trong `<Suspense>` (mục 5.1)       |
+| Page                                           | How it renders                                                                     |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Static content pages (home, about)             | Prerendered at build time                                                          |
+| Detail pages from a list in `lib/`             | `generateStaticParams` returns every slug, prerendered at build time               |
+| Pages reading an API that changes often        | Cached with an expiry using Next's mechanism, or dynamic when fresh data is needed |
+| Pages reading cookies, headers, `searchParams` | Dynamic; wrap the part that reads request data in `<Suspense>` (section 5.1)       |
 
-### 5.1 Khi bật `cacheComponents`
+### 5.1 When `cacheComponents` is on
 
-- `params`, `searchParams`, `cookies()`, `headers()` là **dữ liệu request**: phần đọc chúng phải nằm trong `<Suspense>` (fallback cùng bố cục), hoặc trong hàm/component có `"use cache"`. Khung trang ngoài Suspense được prerender dùng chung.
-- `"use cache"` luôn đi kèm `cacheLife(...)`; cần làm mới theo sự kiện thì `cacheTag(...)` + `revalidateTag(...)`.
-- Không gọi `new Date()`, `Math.random()` trong phần prerender; giờ hiện tại đọc trong phần động hoặc sau khi mount.
-- Đây là API thay đổi nhanh giữa các bản: tra `node_modules/next/dist/docs/01-app/01-getting-started/08-caching.md` trước khi dùng.
+- `params`, `searchParams`, `cookies()`, `headers()` are **request data**: the part that reads them must be inside `<Suspense>` (fallback with the same layout), or inside a function/component with `"use cache"`. The page shell outside Suspense is prerendered and shared.
+- `"use cache"` always comes with `cacheLife(...)`; to refresh on an event, use `cacheTag(...)` + `revalidateTag(...)`.
+- Do not call `new Date()` or `Math.random()` in the prerendered part; read the current time in the dynamic part or after mount.
+- This API changes quickly between versions: look it up in `node_modules/next/dist/docs/01-app/01-getting-started/08-caching.md` before using it.
 
-## 6. Cấu hình và triển khai
+## 6. Configuration and deployment
 
-- `next.config.ts`: ảnh (`images.remotePatterns`, `formats`), header bảo mật (`docs/stack/security.md`), `htmlLimitedBots` (`docs/stack/seo-standards.md`). Đổi file này phải khởi động lại dev server.
-- Biến môi trường: `NEXT_PUBLIC_*` là công khai và được **nhúng lúc build** (đổi giá trị phải build lại). Secret chỉ đọc ở server. Danh sách biến ở `.env.example` với giá trị giả.
-- `NEXT_PUBLIC_SITE_URL` đặt riêng cho từng môi trường (staging, production), để link chia sẻ và canonical trỏ đúng nơi.
+- `next.config.ts`: images (`images.remotePatterns`, `formats`), security headers (`docs/stack/security.md`), `htmlLimitedBots` (`docs/stack/seo-standards.md`). Changing this file requires restarting the dev server.
+- Environment variables: `NEXT_PUBLIC_*` are public and **inlined at build time** (changing a value requires a rebuild). Secrets are read only on the server. The list of variables is in `.env.example` with fake values.
+- Set `NEXT_PUBLIC_SITE_URL` separately for each environment (staging, production), so share links and canonical point to the right place.
 
-| Môi trường | Cách chạy                                                   |
-| ---------- | ----------------------------------------------------------- |
-| Local      | `npm run dev`, mở bằng `localhost` (không `127.0.0.1`)      |
-| Preview    | Bản build của mỗi PR (nếu nơi deploy hỗ trợ)                |
-| Production | `npm run build` → `npm run start` sau proxy, hoặc xuất tĩnh |
+| Environment | How to run                                                         |
+| ----------- | ------------------------------------------------------------------ |
+| Local       | `npm run dev`, open it at `localhost` (not `127.0.0.1`)            |
+| Preview     | A build of each PR (if the hosting supports it)                    |
+| Production  | `npm run build` → `npm run start` behind a proxy, or static export |
 
-- **Các bước CI:** `npm ci` → `npm run check` → `npm run build` → `npm run e2e` (trên bản build).
-- Xuất tĩnh (`output: 'export'`) mất server action, route handler động, tối ưu ảnh mặc định và header từ `next.config.ts`; chỉ chọn khi trang hoàn toàn tĩnh, header đặt ở máy chủ tĩnh.
+- **CI steps:** `npm ci` → `npm run check` → `npm run build` → `npm run e2e` (on the build).
+- Static export (`output: 'export'`) loses server actions, dynamic route handlers, default image optimization and the headers from `next.config.ts`; choose it only when the site is fully static, with headers set on the static server.
 
-## 7. Rủi ro kỹ thuật
+## 7. Technical risks
 
-| Rủi ro                                         | Cách xử lý                                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------------------------- |
-| Bản Next mới đổi API so với kiến thức của AI   | Đọc `node_modules/next/dist/docs/` trước; để ý cảnh báo deprecated khi build    |
-| Chuyển từ `content/` sang CMS/API              | Giữ nguyên kiểu ở `types/` và props của component; chỉ thay module trong `lib/` |
-| API backend chậm hoặc chết làm trang chết theo | `fetch` có thời hạn, trạng thái lỗi riêng từng khối, cache có thời hạn          |
+| Risk                                                      | How to handle it                                                                          |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| A new Next version changes APIs compared to what AI knows | Read `node_modules/next/dist/docs/` first; watch for deprecated warnings during the build |
+| Moving from `content/` to a CMS/API                       | Keep the types in `types/` and the component props; replace only the modules in `lib/`    |
+| A slow or dead backend API takes the page down with it    | `fetch` with a timeout, a separate error state per block, cache with an expiry            |

@@ -1,47 +1,47 @@
-name: Đề xuất tính năng
-description: Quy chuẩn, script, stack mới hoặc cải tiến cho template.
-title: "[Đề xuất] "
+name: Feature request
+description: A standard, script, new stack or improvement for the template.
+title: "[Request] "
 labels: [enhancement, pending-approval]
 body:
   - type: markdown
     attributes:
       value: |
-        Issue mới gắn nhãn `pending-approval`. Chủ repo duyệt bằng cách đổi sang `approved`; chỉ đề xuất đã duyệt mới được làm.
-        Muốn tự làm thì chờ duyệt rồi hãy mở PR, để khỏi phí công.
+        New issues get the `pending-approval` label. The repo owner approves by changing it to `approved`; only approved
+        requests get done. If you want to do it yourself, wait for approval before opening a PR so no work is wasted.
   - type: dropdown
-    id: loai
+    id: kind
     attributes:
-      label: Loại đề xuất
+      label: Kind of request
       options:
-        - Stack mới
-        - Cải tiến một stack có sẵn
-        - Quy chuẩn / tài liệu trong lõi
+        - New stack
+        - Improve an existing stack
+        - Core standards / docs
         - Script, hook, CI, skill
         - init.mjs / update.mjs
-        - Khác
+        - Other
     validations:
       required: true
   - type: textarea
-    id: van-de
+    id: problem
     attributes:
-      label: Vấn đề cần giải quyết
-      description: Bạn đang gặp khó gì khi dùng template? Nêu tình huống cụ thể.
+      label: Problem to solve
+      description: What is difficult when using the template? Describe a concrete situation.
     validations:
       required: true
   - type: textarea
-    id: giai-phap
+    id: solution
     attributes:
-      label: Giải pháp đề xuất
-      description: Muốn template làm gì. Với stack mới, ghi công nghệ, lệnh install/check/test.
+      label: Proposed solution
+      description: What the template should do. For a new stack, give the technology and the install/check/test commands.
     validations:
       required: true
   - type: textarea
-    id: phuong-an-khac
+    id: alternatives
     attributes:
-      label: Phương án khác đã cân nhắc
+      label: Alternatives considered
   - type: checkboxes
-    id: tu-lam
+    id: contribute
     attributes:
-      label: Đóng góp
+      label: Contribution
       options:
-        - label: Tôi sẵn sàng tự mở PR sau khi đề xuất được duyệt.
+        - label: I am willing to open the PR myself once the request is approved.

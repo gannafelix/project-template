@@ -1,21 +1,21 @@
 # C4 Container: {{PROJECT_NAME}}
 
-> Theo khung của stack rust-axum. Thêm worker, hàng đợi hay dịch vụ ngoài thì thêm khối và cập nhật tình trạng trong
-> [README](./README.md).
+> From the skeleton of the rust-axum stack. When adding a worker, queue or external service, add a block and update the
+> status in the [README](./README.md).
 
 ```mermaid
 flowchart LR
-  client["Website / ứng dụng gọi API<br/><i>Domain trong CORS_ORIGINS</i>"]
+  client["Website / app calling the API<br/><i>Domain in CORS_ORIGINS</i>"]
 
-  subgraph vps["Máy chủ"]
+  subgraph vps["Server"]
     caddy["Caddy<br/><i>Reverse proxy, HTTPS, HSTS</i>"]
     api["API {{SLUG}}<br/><i>Rust, Axum, Tokio</i><br/>Route, middleware, AppError"]
-    db[("SQLite<br/><i>WAL, file trong data/</i>")]
+    db[("SQLite<br/><i>WAL, file in data/</i>")]
   end
 
   client -->|"HTTPS JSON"| caddy
   caddy -->|"HTTP 127.0.0.1:8080"| api
-  api -->|"SQLx, truy vấn có tham số"| db
+  api -->|"SQLx, parameterized queries"| db
 
   classDef external fill:#8a8a8a,stroke:#5c5c5c,color:#fff
   classDef internal fill:#1168bd,stroke:#0b4884,color:#fff
@@ -25,11 +25,11 @@ flowchart LR
   class db store
 ```
 
-| Khối   | Công nghệ                     | Trách nhiệm                                                                     |
-| ------ | ----------------------------- | ------------------------------------------------------------------------------- |
-| Caddy  | Caddy                         | Mở 80/443, cấp chứng chỉ, HSTS, chuyển tiếp vào API                             |
-| API    | Axum, tower-http, SQLx        | Validate, kiểm quyền, gọi logic thuần `src/<tính năng>/`, lỗi JSON thống nhất  |
-| SQLite | SQLite (WAL)                  | Dữ liệu chính; migration trong `migrations/` chạy khi khởi động                 |
+| Block  | Technology             | Responsibility                                                                              |
+| ------ | ---------------------- | ------------------------------------------------------------------------------------------- |
+| Caddy  | Caddy                  | Opens 80/443, issues certificates, HSTS, forwards to the API                                |
+| API    | Axum, tower-http, SQLx | Validates, checks permissions, calls pure logic in `src/<feature>/`, consistent JSON errors |
+| SQLite | SQLite (WAL)           | Main data; migrations in `migrations/` run at startup                                       |
 
-**Nguồn sự thật:** `src/lib.rs` (router, middleware), `src/config.rs`, `migrations/`, `deploy/Caddyfile`,
+**Source of truth:** `src/lib.rs` (router, middleware), `src/config.rs`, `migrations/`, `deploy/Caddyfile`,
 `docs/stack/architecture.md`.

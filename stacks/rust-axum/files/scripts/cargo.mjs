@@ -1,7 +1,7 @@
-// Chạy cargo ở máy; trên Windows chưa cài Visual Studio Build Tools (không có cl.exe / link.exe của MSVC) thì chạy
-// cùng lệnh trong Docker (image rust:1-slim). Nhờ vậy `commands.check` chạy được ở mọi máy (docs/stack/known-issues.md).
-//   node scripts/cargo.mjs <tham số cargo…>     ví dụ: node scripts/cargo.mjs test --locked
-// Ép dùng Docker: CARGO_DOCKER=1. Cache crate và thư mục build nằm trong volume Docker riêng của dự án.
+// Runs cargo locally; on Windows without Visual Studio Build Tools (no MSVC cl.exe / link.exe) it runs the same command
+// in Docker (image rust:1-slim). This way `commands.check` runs on every machine (docs/stack/known-issues.md).
+//   node scripts/cargo.mjs <cargo arguments…>     example: node scripts/cargo.mjs test --locked
+// Force Docker: CARGO_DOCKER=1. The crate cache and the build folder live in the project's own Docker volumes.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
@@ -20,7 +20,7 @@ function runNative() {
 }
 
 function runDocker() {
-  // rustfmt và clippy không có sẵn trong image slim: cài khi cần (nhanh, có cache trong container mới thì cài lại).
+  // rustfmt and clippy are not in the slim image: install them when needed (fast; every new container reinstalls them).
   const needsComponent = args[0] === "fmt" || args[0] === "clippy";
   const cargo = ["cargo", ...args].map((part) => `'${part.replace(/'/g, "'\\''")}'`).join(" ");
   const script = `${needsComponent ? "rustup component add rustfmt clippy >/dev/null 2>&1; " : ""}${cargo}`;
@@ -35,7 +35,7 @@ function runDocker() {
       "-w", "/app",
       RUST_IMAGE, "sh", "-c", script,
     ],
-    // Git Bash đổi đường dẫn /app thành C:/Program Files/Git/app nếu không tắt.
+    // Git Bash turns the path /app into C:/Program Files/Git/app unless this is disabled.
     { cwd: ROOT, stdio: "inherit", env: { ...process.env, MSYS_NO_PATHCONV: "1" } },
   );
 }

@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 /**
- * Header bảo mật cho mọi trang (docs/stack/security.md). Thêm dịch vụ ngoài (script, iframe, API) thì mở đúng tên miền
- * đó trong CSP, không nới thành "*". Dev cần thêm eval và websocket cho Vite HMR.
+ * Security headers for every page (docs/stack/security.md). When adding an external service (script, iframe, API), open
+ * exactly that domain in the CSP, do not widen it to "*". Dev also needs eval and websocket for Vite HMR.
  */
 const isDev = process.env.NODE_ENV === "development";
 const CSP = [
@@ -28,7 +28,8 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
-  // Title, description, canonical luôn nằm trong <head> cho mọi user agent: bot không chạy JS vẫn đọc được (docs/stack/seo-standards.md).
+  // Title, description, canonical are always in <head> for every user agent: bots that do not run JS can still read
+  // them (docs/stack/seo-standards.md).
   htmlLimitedBots: /.*/,
   headers() {
     return Promise.resolve([{ source: "/:path*", headers: SECURITY_HEADERS }]);

@@ -1,4 +1,4 @@
-// Test renames.mjs và bước chuyển tên trong update.mjs. Chạy: node --test tools/*.test.mjs
+// Tests renames.mjs and the renaming step in update.mjs. Run: node --test tools/*.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { renamePath, renameProjectText, renameStatuses, renameTemplateText } from "../renames.mjs";
 import { mergeRegister, migrateNames } from "../update.mjs";
 
-// Tên cũ ghép từ hai nửa: chính bảng đổi tên không được đổi dữ liệu test của nó khi chạy trên repo.
+// Old names are joined from two halves: the rename table must not rewrite its own test data when run on this repo.
 const OLD = {
   log: "docs/10-nhat-ky-" + "yeu-cau.md",
   rules: "docs/14-quy-tac-" + "nghiep-vu.md",
@@ -19,7 +19,7 @@ const OLD = {
   rule: "N" + "V-",
 };
 
-test("renamePath: file, thư mục (kể cả file người dùng bên trong) và mã trong tên file", () => {
+test("renamePath: files, folders (including user files inside) and codes in file names", () => {
   assert.equal(renamePath(OLD.log), "docs/10-requirements-log.md");
   assert.equal(renamePath(OLD.skill), ".claude/skills/spec/SKILL.md");
   assert.equal(renamePath(`${OLD.specDir}${OLD.req}007-dang-nhap.md`), "docs/specs/REQ-007-dang-nhap.md");
@@ -27,17 +27,17 @@ test("renamePath: file, thư mục (kể cả file người dùng bên trong) v�
   assert.equal(renamePath("src/main.rs"), "src/main.rs");
 });
 
-test("renameTemplateText: thư mục đặc tả thành specs, skill cùng tên thành spec", () => {
+test("renameTemplateText: the specs folder becomes specs, the skill of the same name becomes spec", () => {
   const text = `Dùng skill \`dac-${""}ta\`, ghi vào ${OLD.specDir}${OLD.req}<số>-x.md, quy tắc ${OLD.rule}001.`;
   assert.equal(renameTemplateText(text), "Dùng skill `spec`, ghi vào docs/specs/REQ-<số>-x.md, quy tắc BR-001.");
 });
 
-test("renameTemplateText: tên dài đổi trước tên ngắn nằm trong nó", () => {
+test("renameTemplateText: a long name is replaced before a short name inside it", () => {
   assert.equal(renameTemplateText("skill thiet-ke-" + "test"), "skill test-design");
   assert.equal(renameTemplateText("09-loi-thuong-" + "gap.md"), "09-known-issues.md");
 });
 
-test("renameProjectText: file của dự án chỉ đổi đường dẫn đầy đủ và mã có số", () => {
+test("renameProjectText: project files only get full paths and numbered codes", () => {
   const code = `// ${OLD.rule}012: xem ${OLD.rules}\nconst route = "/bao-${""}mat"; // N${""}V đứng riêng giữ nguyên`;
   assert.equal(
     renameProjectText(code),
@@ -45,7 +45,7 @@ test("renameProjectText: file của dự án chỉ đổi đường dẫn đầy
   );
 });
 
-test("renameStatuses: chỉ ô trạng thái cuối dòng của docs/10, docs/14; ô ADR; file khác giữ nguyên", () => {
+test("renameStatuses: only the last status cell in docs/10 and docs/14; ADR cells; other files unchanged", () => {
   const log = ["| REQ-001 | x | Hủy đơn khi xong việc | | | đang làm |", "| REQ-002 | x | y | | | hủy (đổi ý) |"].join(
     "\n",
   );
@@ -66,7 +66,7 @@ test("renameStatuses: chỉ ô trạng thái cuối dòng của docs/10, docs/14
   assert.equal(renameStatuses("src/a.md", "| x | đang làm |"), "| x | đang làm |");
 });
 
-test("mergeRegister: lấy chữ và tiêu đề bảng mới của template, giữ dòng sổ của dự án theo thứ tự", () => {
+test("mergeRegister: takes the template's new text and table header, keeps the project's rows in order", () => {
   const mine = [
     "# Nhật ký",
     "",
@@ -80,10 +80,10 @@ test("mergeRegister: lấy chữ và tiêu đề bảng mới của template, gi
     mergeRegister(mine, next),
     "# Requirements log\n\nIntro.\n\n| Code | Status |\n| ---- | ------ |\n| REQ-002 | done |\n| REQ-001 | done |\n",
   );
-  assert.equal(mergeRegister("# Không có dòng nào\n", next), next);
+  assert.equal(mergeRegister("# No rows\n", next), next);
 });
 
-test("migrateNames: đổi tên ở dự án (git mv) và bản template cũ; bản template đã dùng tên mới thì không làm gì", () => {
+test("migrateNames: renames in the project (git mv) and the old template; does nothing if the template already has new names", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "renames-"));
   const write = (root, file, text) => {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });

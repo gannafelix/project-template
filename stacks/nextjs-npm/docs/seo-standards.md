@@ -1,100 +1,100 @@
-# Quy chuẩn SEO và GEO (stack nextjs-npm)
+# SEO and GEO standards (stack nextjs-npm)
 
-Bắt buộc khi thêm hoặc sửa trang công khai. Mục tiêu: người dùng tìm cụm từ của dự án trên Google thấy trang mình; khi hỏi ChatGPT, Perplexity, Gemini hay Claude, trợ lý trích và dẫn link về trang mình.
+Mandatory when adding or changing a public page. Goal: users who search for the project's key phrases on Google see our site; when they ask ChatGPT, Perplexity, Gemini or Claude, the assistant quotes and links to our site.
 
-- **SEO**: tối ưu cho công cụ tìm kiếm.
-- **GEO** (Generative Engine Optimization): tối ưu để trợ lý AI hiểu đúng và trích dẫn.
+- **SEO**: optimizing for search engines.
+- **GEO** (Generative Engine Optimization): optimizing so AI assistants understand correctly and cite.
 
-Hai việc phần lớn trùng nhau: nội dung rõ ràng, dữ kiện thật, cấu trúc chuẩn.
+The two mostly overlap: clear content, real facts, standard structure.
 
-## 1. Chiến lược
+## 1. Strategy
 
-- Xác định lợi thế thật của dự án trên các cụm từ chính (phạm vi hẹp hơn, thông tin mới hơn, trải nghiệm thật), và mọi quyết định SEO khuếch đại lợi thế đó: đưa vào title, H1, đoạn mở đầu, JSON-LD, ngày cập nhật.
-- Ghi chiến lược và bảng từ khóa → trang đích vào tài liệu riêng của dự án.
+- Identify the project's real advantage on its main phrases (narrower scope, fresher information, real experience), and let every SEO decision amplify it: put it in the title, H1, opening paragraph, JSON-LD, update date.
+- Record the strategy and the keyword → landing page table in the project's own document.
 
-## 2. URL tuyệt đối từ biến môi trường
+## 2. Absolute URLs from an environment variable
 
-- **Một** module (ví dụ `lib/site.ts`) đọc `NEXT_PUBLIC_SITE_URL` một lần, bỏ `/` cuối, có giá trị mặc định là tên miền production, xuất `SITE_URL` và hàm thuần `absUrl(path)`.
-- `app/layout.tsx` đặt `metadataBase: new URL(SITE_URL)`, để canonical và ảnh Open Graph viết đường dẫn tương đối vẫn ra URL tuyệt đối.
-- JSON-LD, sitemap, `robots.txt`, `llms.txt` dùng `absUrl()`. Không ghi cứng tên miền ở chỗ khác.
-- Staging đặt `NEXT_PUBLIC_SITE_URL` riêng (và `noindex` toàn site), để link chia sẻ trỏ đúng staging và staging không bị index. Biến `NEXT_PUBLIC_*` được nhúng lúc build: đổi giá trị phải build lại.
+- **One** module (for example `lib/site.ts`) reads `NEXT_PUBLIC_SITE_URL` once, strips the trailing `/`, defaults to the production domain, and exports `SITE_URL` and the pure function `absUrl(path)`.
+- `app/layout.tsx` sets `metadataBase: new URL(SITE_URL)`, so canonical and Open Graph images written as relative paths still become absolute URLs.
+- JSON-LD, sitemap, `robots.txt`, `llms.txt` use `absUrl()`. Do not hardcode the domain anywhere else.
+- Staging sets its own `NEXT_PUBLIC_SITE_URL` (and `noindex` for the whole site), so share links point to staging and staging is not indexed. `NEXT_PUBLIC_*` variables are inlined at build time: changing a value requires a rebuild.
 
-## 3. Quy tắc kỹ thuật (bắt buộc)
+## 3. Technical rules (mandatory)
 
-1. **Mỗi trang công khai có**: `title` riêng, `description` riêng, `alternates.canonical`, Open Graph (`title`, `description`, ảnh), đúng một `h1`. Trang động dùng `generateMetadata`; mục không tồn tại trả metadata của trang 404.
-2. **Metadata nằm trong `<head>`** với mọi user agent: đặt `htmlLimitedBots` trong `next.config.ts` cho mọi bot (ví dụ `/.*/`). Mặc định Next stream metadata xuống sau, chỉ chặn chờ cho một số bot đã biết; bot AI không chạy JS có thể không thấy title. Tra `node_modules/next/dist/docs/` mục `htmlLimitedBots` cho cú pháp của bản đang dùng.
+1. **Every public page has**: its own `title`, its own `description`, `alternates.canonical`, Open Graph (`title`, `description`, image), exactly one `h1`. Dynamic pages use `generateMetadata`; items that do not exist return the 404 page's metadata.
+2. **Metadata is inside `<head>`** for every user agent: set `htmlLimitedBots` in `next.config.ts` to all bots (for example `/.*/`). By default Next streams metadata later and only blocks to wait for some known bots; AI bots that do not run JS may not see the title. Look up `htmlLimitedBots` in `node_modules/next/dist/docs/` for the syntax of the version in use.
 3. **Canonical**:
-   - Trang danh sách trang 2 trở đi: canonical trỏ về chính nó, không về trang 1.
-   - Trang có bộ lọc hoặc tìm kiếm: `noindex, follow`. Mỗi chủ đề chỉ có MỘT URL được index.
-4. **Không index trang mỏng**:
-   - Trang "sắp có", trang chưa đủ nội dung: `noindex, follow`, không có trong sitemap.
-   - Mục không tồn tại trả **404 thật** (`notFound()`). Không đặt `loading.tsx` bọc route có `notFound()`, nếu không trang trả 200 (`docs/stack/known-issues.md` R5).
-5. **Sitemap** (`app/sitemap.ts`) đọc cùng danh sách nội dung với `generateStaticParams` (từ `lib/`), dùng chung luật index với `robots` meta. Thêm loại trang mới thì sửa cả hai. `lastModified` lấy ngày cập nhật thật của nội dung.
-6. **Dữ liệu có cấu trúc (JSON-LD)**: hàm thuần ở `lib/` dựng object, có test; xuất qua **một** component `<JsonLd>` duy nhất, `JSON.stringify(...)` rồi thay `<` bằng `<` để `</script>` trong nội dung không thoát khỏi thẻ. Đây là chỗ duy nhất được dùng `dangerouslySetInnerHTML`.
+   - List pages from page 2 on: canonical points to the page itself, not to page 1.
+   - Pages with filters or search: `noindex, follow`. Each topic has only ONE indexed URL.
+4. **Do not index thin pages**:
+   - "Coming soon" pages and pages without enough content: `noindex, follow`, not in the sitemap.
+   - Items that do not exist return a **real 404** (`notFound()`). Do not wrap a route that has `notFound()` in `loading.tsx`, otherwise the page returns 200 (`docs/stack/known-issues.md` R5).
+5. **Sitemap** (`app/sitemap.ts`) reads the same content list as `generateStaticParams` (from `lib/`) and shares the index rules with the `robots` meta. When adding a new page type, change both. `lastModified` uses the content's real update date.
+6. **Structured data (JSON-LD)**: a pure function in `lib/` builds the object, with tests; output it through a **single** `<JsonLd>` component, `JSON.stringify(...)` then replace `<` with `<` so `</script>` in the content cannot escape the tag. This is the only place allowed to use `dangerouslySetInnerHTML`.
 
-   | Trang          | JSON-LD gợi ý                                                                        |
-   | -------------- | ------------------------------------------------------------------------------------ |
-   | Trang chủ      | `WebSite`, `Organization`, `FAQPage` nếu có hỏi đáp                                  |
-   | Chi tiết       | Schema đúng loại nội dung (`Article`, `LocalBusiness`, `Product`…), `BreadcrumbList` |
-   | Trang danh mục | `BreadcrumbList`, `CollectionPage` khi phù hợp                                       |
-   - `BreadcrumbList`: mỗi mục có `item` là URL tuyệt đối.
-   - JSON-LD **không bao giờ** chứa dữ liệu cá nhân, và phải khớp chữ đang hiện trên trang.
+   | Page          | Suggested JSON-LD                                                                               |
+   | ------------- | ----------------------------------------------------------------------------------------------- |
+   | Home page     | `WebSite`, `Organization`, `FAQPage` if there is a Q&A                                          |
+   | Detail        | The schema matching the content type (`Article`, `LocalBusiness`, `Product`…), `BreadcrumbList` |
+   | Category page | `BreadcrumbList`, `CollectionPage` when suitable                                                |
+   - `BreadcrumbList`: each entry has an `item` that is an absolute URL.
+   - JSON-LD **never** contains personal data, and must match the text shown on the page.
 
-7. **robots.txt** (`app/robots.ts`): chặn `/api/` và khu vực riêng. Các bot tìm kiếm của trợ lý AI được ghi tên rõ và cho phép (mục 7).
-8. **URL**: tiếng Việt không dấu, chữ thường, gạch nối. Đổi URL đã có thì redirect 301 (`redirects()` trong `next.config.ts`).
-9. **Ảnh chia sẻ**: mỗi trang chi tiết có ảnh Open Graph riêng (ảnh bìa hoặc `opengraph-image`), cỡ theo khuyến nghị của nền tảng.
+7. **robots.txt** (`app/robots.ts`): blocks `/api/` and private areas. The search bots of AI assistants are named explicitly and allowed (section 7).
+8. **URLs**: Vietnamese without diacritics, lowercase, hyphens. When changing an existing URL, redirect with 301 (`redirects()` in `next.config.ts`).
+9. **Share images**: each detail page has its own Open Graph image (cover image or `opengraph-image`), sized as the platforms recommend.
 
-## 4. Quy tắc nội dung trên trang
+## 4. On-page content rules
 
-1. **Title** khoảng 50–60 ký tự, **cụm từ khóa chính đứng đầu**, tên thương hiệu ở cuối (template `%s | <thương hiệu>` ở layout gốc).
-2. **Meta description** khoảng 150 ký tự, cắt ở ranh giới từ (hàm thuần ở `lib/`). Thông tin người dùng so sánh ngay trên trang kết quả (giá, giờ, địa điểm) đứng đầu.
-3. **H1** mô tả đúng trang, không nhồi từ khóa. **Heading đúng thứ bậc** h1 → h2 → h3, không nhảy cấp.
-4. **Chữ thật trong HTML**: nội dung chính có trong HTML server render, không ẩn sau nút bấm, tab chỉ render khi bấm, hay hiệu ứng chỉ hiện chữ bằng JS.
-5. **Ảnh**: `alt` mô tả thật nội dung ảnh, không nhồi từ khóa.
-6. **Không bịa số liệu.** Số liệu mẫu phải được thay hoặc gỡ trước khi index.
+1. **Title** of about 50–60 characters, **main keyword phrase first**, brand name last (template `%s | <brand>` in the root layout).
+2. **Meta description** of about 150 characters, cut at a word boundary (pure function in `lib/`). Information users compare right on the results page (price, hours, location) comes first.
+3. **H1** describes the page accurately, no keyword stuffing. **Headings in the right hierarchy** h1 → h2 → h3, no skipped levels.
+4. **Real text in the HTML**: the main content is in the server-rendered HTML, not hidden behind a button, a tab that renders only on click, or an effect that shows text only through JS.
+5. **Images**: `alt` truthfully describes the image content, no keyword stuffing.
+6. **Do not make up figures.** Sample figures must be replaced or removed before indexing.
 
-## 5. Từ khóa và trang đích
+## 5. Keywords and landing pages
 
-- Mỗi cụm từ khóa lớn có **một** trang đích riêng, có title, H1 và đoạn giới thiệu riêng. Nội dung nằm trong `content/`.
-- Đoạn giới thiệu 2–4 câu, riêng cho từng trang, nêu bối cảnh thật và tên các mục người dùng hay tìm.
-- Khi có Search Console: chỉnh title, đoạn giới thiệu theo cụm từ có nhiều lượt hiển thị nhưng ít lượt bấm.
+- Each major keyword phrase has **one** landing page of its own, with its own title, H1 and intro paragraph. The content lives in `content/`.
+- The intro paragraph is 2–4 sentences, unique to each page, giving real context and the names of items users often search for.
+- Once Search Console is available: adjust titles and intro paragraphs for phrases with many impressions but few clicks.
 
-## 6. Liên kết nội bộ
+## 6. Internal links
 
-- Chân trang có khối link tới các trang đích chính, chữ link là cụm từ khóa.
-- Trang chi tiết link về danh mục (breadcrumb hiển thị khớp `BreadcrumbList`) và bài liên quan.
-- Không để trang mồ côi: trang công khai nào cũng có ít nhất một link nội bộ tới nó, và có trong sitemap khi được index.
-- Link nội bộ dùng `<Link>` với đường dẫn dựng từ module route ở `lib/`.
+- The footer has a block of links to the main landing pages, with the keyword phrase as link text.
+- Detail pages link to their category (the visible breadcrumb matches `BreadcrumbList`) and to related posts.
+- No orphan pages: every public page has at least one internal link to it, and is in the sitemap when indexed.
+- Internal links use `<Link>` with paths built from the route module in `lib/`.
 
-## 7. GEO: để trợ lý AI trích dẫn
+## 7. GEO: getting cited by AI assistants
 
-1. **Bot AI được phép** trong `robots.ts`: `OAI-SearchBot`, `ChatGPT-User`, `GPTBot`, `PerplexityBot`, `ClaudeBot`, `Claude-SearchBot`, `Google-Extended`, `Applebot-Extended`. Muốn chặn phải có quyết định rõ và ghi vào nhật ký yêu cầu.
-2. **`/llms.txt`** (`app/llms.txt/route.ts`): bản tóm tắt Markdown theo llmstxt.org: trang là gì, dữ kiện chính, link trang đích. Dùng chung danh sách và luật index với sitemap.
-3. **Viết để được trích nguyên câu**: câu đầu mỗi đoạn trả lời thẳng câu hỏi; câu tự đứng được khi bị cắt khỏi trang.
-4. **Câu hỏi thường gặp**: nội dung trả lời có sẵn trong HTML (không chỉ render khi bấm), kèm `FAQPage`.
-5. **Dữ kiện nhất quán**: cùng một sự thật được nói giống nhau ở mọi trang và `llms.txt`.
-6. **Ngày tháng rõ ràng**: ngày đăng và ngày cập nhật hiện trên trang và trong JSON-LD (`datePublished`, `dateModified`), định dạng ISO trong dữ liệu có cấu trúc.
+1. **AI bots are allowed** in `robots.ts`: `OAI-SearchBot`, `ChatGPT-User`, `GPTBot`, `PerplexityBot`, `ClaudeBot`, `Claude-SearchBot`, `Google-Extended`, `Applebot-Extended`. Blocking one requires an explicit decision recorded in the requirements log.
+2. **`/llms.txt`** (`app/llms.txt/route.ts`): a Markdown summary following llmstxt.org: what the site is, key facts, landing page links. Shares the list and index rules with the sitemap.
+3. **Write to be quoted as whole sentences**: the first sentence of each paragraph answers the question directly; sentences stand on their own when cut from the page.
+4. **Frequently asked questions**: the answers are already in the HTML (not rendered only on click), with `FAQPage`.
+5. **Consistent facts**: the same fact is stated the same way on every page and in `llms.txt`.
+6. **Clear dates**: publish date and update date are shown on the page and in JSON-LD (`datePublished`, `dateModified`), in ISO format in structured data.
 
-## 8. Hiệu năng (Core Web Vitals là yếu tố xếp hạng)
+## 8. Performance (Core Web Vitals are a ranking factor)
 
-Áp dụng `docs/stack/performance-standards.md`. Riêng cho SEO:
+Apply `docs/stack/performance-standards.md`. Specifically for SEO:
 
-1. **Phần tử LCP hiện ngay ở khung hình đầu**: không hiệu ứng bắt đầu từ `opacity: 0` trên H1 hay ảnh banner; màn che chuyển trang (nếu có) không che lần tải đầu của bot.
-2. **Ảnh đúng cỡ** qua `next/image` với `sizes` khớp kích thước hiển thị; ảnh LCP tải ưu tiên.
-3. **Script bên thứ ba nạp muộn**, không nạp lúc mở trang.
-4. **Ngưỡng Lighthouse điện thoại**: SEO 100, tiếp cận ≥ 95, thực hành tốt ≥ 95, hiệu năng ≥ 85.
+1. **LCP elements show in the very first frame**: no effects starting from `opacity: 0` on the H1 or banner image; a page transition overlay (if any) does not cover a bot's first load.
+2. **Images at the right size** through `next/image` with `sizes` matching the display size; the LCP image loads with priority.
+3. **Third-party scripts load late**, not when the page opens.
+4. **Mobile Lighthouse thresholds**: SEO 100, accessibility ≥ 95, best practices ≥ 95, performance ≥ 85.
 
-## 9. Kiểm tra
+## 9. Checks
 
-**Tự động** (trước khi phát hành):
+**Automated** (before release):
 
-- `npm run check`: test `lib/` cho JSON-LD, meta description, `absUrl`.
-- `npm run e2e` (bản build): canonical, noindex, JSON-LD hợp lệ, metadata nằm trong `<head>`, `robots.txt`, `sitemap.xml`, `llms.txt`, trang không tồn tại trả 404.
+- `npm run check`: `lib/` tests for JSON-LD, meta description, `absUrl`.
+- `npm run e2e` (on the build): canonical, noindex, valid JSON-LD, metadata inside `<head>`, `robots.txt`, `sitemap.xml`, `llms.txt`, a page that does not exist returns 404.
 
-**Sau mỗi lần deploy lên môi trường thật:**
+**After every deploy to the real environment:**
 
-1. Lighthouse / PageSpeed Insights cho trang chủ và một trang chi tiết.
-2. Rich Results Test cho một trang chi tiết: schema không lỗi.
-3. Mở `/robots.txt`, `/sitemap.xml`, `/llms.txt` trên tên miền thật; kiểm canonical trỏ đúng tên miền (đúng `NEXT_PUBLIC_SITE_URL`).
+1. Lighthouse / PageSpeed Insights for the home page and one detail page.
+2. Rich Results Test for one detail page: no schema errors.
+3. Open `/robots.txt`, `/sitemap.xml`, `/llms.txt` on the real domain; check that canonical points to the right domain (the correct `NEXT_PUBLIC_SITE_URL`).
 
-**Một lần khi ra mắt:** Google Search Console và Bing Webmaster Tools, gửi `sitemap.xml`.
+**Once at launch:** Google Search Console and Bing Webmaster Tools, submit `sitemap.xml`.

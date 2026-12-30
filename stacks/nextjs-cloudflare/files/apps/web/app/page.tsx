@@ -1,7 +1,7 @@
 import { formatVnd } from "@app/core";
 import { TEXT } from "@/content/vi";
 
-/** Giá mẫu để thấy app gọi hàm thuần ở core; xóa cùng money.ts khi có nghiệp vụ thật. */
+/** Sample price: shows the app calling a pure core function; delete with money.ts once there is real business logic. */
 const SAMPLE_PRICE = 1_500_000;
 
 export default function HomePage() {

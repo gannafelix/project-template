@@ -3,15 +3,15 @@ paths:
   - "**/*.rs"
 ---
 
-# Khi viết Rust
+# When writing Rust
 
-Chi tiết: `docs/stack/rust-standards.md`.
+Details: `docs/stack/rust-standards.md`.
 
-- Không `unwrap()`/`expect()` ngoài `main.rs` (lúc khởi động) và test. Dùng `?` và lỗi có kiểu.
-- Lỗi của handler là `AppError` (`thiserror`); lỗi thư viện chuyển vào bằng `#[from]`. Không trả `String` làm lỗi.
-- `cargo clippy -D warnings` phải sạch. Không `#[allow(...)]` để cho qua; buộc phải dùng thì ghi lý do ngay cạnh.
-- Không `unsafe` (`unsafe_code = "forbid"`).
-- Ranh giới module: module con của một tính năng khai báo `mod` (riêng tư), chỉ `pub use` phần tính năng khác được dùng. Không mở `pub mod` cho tiện: compiler là thứ chặn sửa lan giữa các tính năng (`docs/06`).
-- Kiểu mạnh: id và giá trị nghiệp vụ dùng newtype (`OrderId(i64)`, `Money(i64)`), trạng thái dùng `enum`.
-- Logic nghiệp vụ là hàm thuần (giờ hiện tại truyền vào), có `#[cfg(test)] mod tests` ngay trong file.
-- Test được `unwrap()`/`expect()` (đặt `#![allow(clippy::unwrap_used, clippy::expect_used)]` đầu file test, như `tests/health.rs`).
+- No `unwrap()`/`expect()` outside `main.rs` (at startup) and tests. Use `?` and typed errors.
+- Handler errors are `AppError` (`thiserror`); library errors are converted into it with `#[from]`. Do not return `String` as an error.
+- `cargo clippy -D warnings` must be clean. No `#[allow(...)]` to get past a lint; if you must use it, write the reason right next to it.
+- No `unsafe` (`unsafe_code = "forbid"`).
+- Module boundaries: a feature's submodules are declared `mod` (private); `pub use` only the part other features may use. Do not open a `pub mod` for convenience: the compiler is what stops changes from spreading between features (`docs/06`).
+- Strong types: ids and business values use newtypes (`OrderId(i64)`, `Money(i64)`), statuses use `enum`.
+- Business logic is pure functions (current time passed in), with `#[cfg(test)] mod tests` in the same file.
+- Tests may use `unwrap()`/`expect()` (put `#![allow(clippy::unwrap_used, clippy::expect_used)]` at the top of the test file, as in `tests/health.rs`).

@@ -1,59 +1,59 @@
-name: Báo lỗi
-description: Template, init/update hoặc một stack chạy sai.
-title: "[Lỗi] "
+name: Bug report
+description: The template, init/update or a stack does something wrong.
+title: "[Bug] "
 labels: [bug, pending-approval]
 body:
   - type: markdown
     attributes:
       value: |
-        Cảm ơn bạn đã báo lỗi. Issue mới gắn nhãn `pending-approval`; chủ repo đọc rồi đổi sang `approved` (sẽ sửa) hoặc đóng
-        kèm lý do. Đừng dán secret, token hay nội dung file `.env`.
+        Thank you for reporting a bug. New issues get the `pending-approval` label; the repo owner reads them and changes it to
+        `approved` (will fix) or closes the issue with a reason. Do not paste secrets, tokens or the contents of `.env` files.
   - type: dropdown
-    id: pham-vi
+    id: scope
     attributes:
-      label: Phần bị lỗi
+      label: Affected part
       options:
-        - init.mjs (dựng dự án)
-        - update.mjs (cập nhật quy chuẩn)
-        - Lõi (core/: hook, script, CI, skill, tài liệu)
+        - init.mjs (creating a project)
+        - update.mjs (updating the standards)
+        - "Core (core/: hooks, scripts, CI, skills, docs)"
         - Stack nextjs-cloudflare
         - Stack nextjs-npm
         - Stack rust-axum
         - Stack dotnet-postgres
-        - Khác
+        - Other
     validations:
       required: true
   - type: input
-    id: phien-ban
+    id: version
     attributes:
-      label: Phiên bản template
-      description: Trường `version` trong `.template.json` của dự án, hoặc commit template bạn đang dùng.
+      label: Template version
+      description: The `version` field in the project's `.template.json`, or the template commit you are using.
       placeholder: 00cf7ec
   - type: textarea
-    id: tai-hien
+    id: reproduce
     attributes:
-      label: Các bước tái hiện
-      description: Lệnh đã chạy, theo thứ tự.
+      label: Steps to reproduce
+      description: The commands you ran, in order.
       placeholder: |
         1. node init.mjs rust-axum --name "Demo"
         2. cargo check
     validations:
       required: true
   - type: textarea
-    id: mong-doi
+    id: expected
     attributes:
-      label: Mong đợi và thực tế
-      description: Đáng lẽ phải thế nào, thực tế ra sao.
+      label: Expected and actual result
+      description: What should have happened, and what did.
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
-      label: Log lỗi
-      description: Dán nguyên văn thông báo lỗi (tự động định dạng thành code).
+      label: Error log
+      description: Paste the error message as is (it is formatted as code automatically).
       render: shell
   - type: input
-    id: moi-truong
+    id: environment
     attributes:
-      label: Môi trường
+      label: Environment
       placeholder: Windows 11, Node 24, pnpm 12

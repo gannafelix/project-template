@@ -1,11 +1,11 @@
-// Giữ phiên bản trong khung của các stack luôn mới. Dependabot không làm được việc này: nó chỉ quét
-// .github/workflows ở gốc repo (không quét stacks/*/files/.github), và Cargo.toml của khung có token {{SLUG}}.
+// Keeps versions in the stacks' skeletons fresh. Dependabot cannot: it only scans .github/workflows at the repo root (not
+// stacks/*/files/.github), and the skeleton's Cargo.toml contains the {{SLUG}} token.
 //
-//   node tools/update-versions.mjs           nâng action (SHA + chú thích) và gói npm lên bản mới nhất CÙNG MAJOR
-//   node tools/update-versions.mjs --check   chỉ liệt kê, thoát mã 1 nếu có gì cũ (CI hằng tuần)
+//   node tools/update-versions.mjs           upgrade actions (SHA + comment) and npm packages to the latest SAME MAJOR
+//   node tools/update-versions.mjs --check   only list; exits 1 if anything is outdated (weekly CI)
 //
-// Bản major mới chỉ được liệt kê để xem tay (có thể phá vỡ). Sau khi nâng: chạy node tools/test-stack.mjs <stack>.
-// Cần gh (GitHub CLI) đã đăng nhập, hoặc GH_TOKEN trong CI, và npm.
+// New majors are only listed for manual review (they may break). After upgrading: node tools/test-stack.mjs <stack>.
+// Needs npm and a logged-in gh (GitHub CLI), or GH_TOKEN in CI.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -13,9 +13,9 @@ import path from "node:path";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CHECK_ONLY = process.argv.includes("--check");
 const SKIPPED_DIRS = new Set([".git", "node_modules", "target", ".next"]);
-/** `uses: owner/repo@<sha40> # <tham chiếu>`: tham chiếu là thẻ phiên bản (v1.2.3) hoặc nhánh (stable). */
+/** `uses: owner/repo@<sha40> # <ref>`: the ref is a version tag (v1.2.3) or a branch (stable). */
 const PINNED_ACTION = /uses: ([\w.-]+\/[\w.-]+)@([0-9a-f]{40}) # (\S+)/g;
-/** Phiên bản npm có thể nâng: "1.2.3", "^1.2.3", "~1.2.3". Bỏ qua "workspace:*", "latest", dải phức tạp. */
+/** Upgradable npm versions: "1.2.3", "^1.2.3", "~1.2.3". Skips "workspace:*", "latest" and complex ranges. */
 const NPM_RANGE = /^([~^]?)(\d+)\.(\d+)\.(\d+)$/;
 const DEPENDENCY_SECTIONS = ["dependencies", "devDependencies"];
 
@@ -33,7 +33,7 @@ function listFiles(dir) {
 const majorOf = (version) => Number(version.replace(/^v/, "").split(".")[0]);
 const isVersionTag = (ref) => /^v?\d+(\.\d+)*$/.test(ref);
 
-/** Thẻ mới nhất cùng major với `current` và thẻ mới nhất nói chung, theo danh sách release của repo. */
+/** Latest tag with the same major as `current`, and the latest tag overall, from the repo's releases. */
 function latestTags(repo, current) {
   const tags = gh(`repos/${repo}/releases?per_page=50`)
     .filter((release) => !release.prerelease && !release.draft && isVersionTag(release.tag_name))
@@ -41,7 +41,7 @@ function latestTags(repo, current) {
   return { sameMajor: tags.find((tag) => majorOf(tag) === majorOf(current)) ?? current, newest: tags[0] ?? current };
 }
 
-/** Cache theo repo@ref: cùng một action xuất hiện ở nhiều workflow. */
+/** Cached by repo@ref: the same action appears in many workflows. */
 const actionCache = new Map();
 function resolveAction(repo, ref) {
   const key = `${repo}@${ref}`;
@@ -57,7 +57,7 @@ function updateWorkflow(file, report) {
   const text = readFileSync(file, "utf8");
   const updated = text.replace(PINNED_ACTION, (line, repo, sha, ref) => {
     const latest = resolveAction(repo, ref);
-    if (latest.newest !== latest.ref) report.major.push(`${repo}: ${latest.ref} → ${latest.newest} (major mới)`);
+    if (latest.newest !== latest.ref) report.major.push(`${repo}: ${latest.ref} → ${latest.newest} (new major)`);
     if (latest.sha === sha) return line;
     report.updates.push(`${path.relative(ROOT, file)}: ${repo} ${ref} → ${latest.ref}`);
     return `uses: ${repo}@${latest.sha} # ${latest.ref}`;
@@ -65,12 +65,12 @@ function updateWorkflow(file, report) {
   if (!CHECK_ONLY && updated !== text) writeFileSync(file, updated);
 }
 
-/** Tài liệu gói từ npm registry (đọc qua HTTP: không phụ thuộc npm CLI hay shell của Windows). */
+/** Package document from the npm registry (over HTTP: no dependency on the npm CLI or the Windows shell). */
 const packageCache = new Map();
 async function fetchPackage(name) {
   if (!packageCache.has(name)) {
     const response = await fetch(`https://registry.npmjs.org/${name.replace("/", "%2F")}`);
-    if (!response.ok) throw new Error(`npm registry ${response.status} cho ${name}`);
+    if (!response.ok) throw new Error(`npm registry ${response.status} for ${name}`);
     packageCache.set(name, await response.json());
   }
   return packageCache.get(name);
@@ -82,8 +82,8 @@ const compareVersions = (a, b) => {
 };
 
 /**
- * Bản mới nhất được phép nâng tới: "~x.y.z" chỉ nâng bản vá (ghim cố ý, ví dụ TypeScript theo typescript-eslint),
- * "^x.y.z" và bản ghim cứng "x.y.z" nâng trong cùng major. Giữ nguyên tiền tố.
+ * Latest version allowed: "~x.y.z" only takes patches (pinned on purpose, e.g. TypeScript for typescript-eslint);
+ * "^x.y.z" and an exact "x.y.z" stay within the major. The prefix is kept.
  */
 async function resolveNpm(name, range) {
   const [, prefix, major, minor] = NPM_RANGE.exec(range) ?? [];
@@ -98,14 +98,14 @@ async function resolveNpm(name, range) {
   return { wanted: `${prefix}${allowed.at(-1) ?? range.replace(/^[~^]/, "")}`, newest: document["dist-tags"].latest };
 }
 
-/** Nâng mọi mục dependencies/devDependencies trong một object (package.json hoặc packageJson của stack.json). */
+/** Upgrades every dependencies/devDependencies entry in an object (package.json, or packageJson in stack.json). */
 async function updateDependencies(holder, label, report) {
   for (const section of DEPENDENCY_SECTIONS) {
     for (const [name, range] of Object.entries(holder[section] ?? {})) {
       if (!NPM_RANGE.test(range)) continue;
       const { wanted, newest } = await resolveNpm(name, range);
       if (majorOf(newest) > majorOf(range.replace(/^[~^]/, ""))) {
-        report.major.push(`${label}: ${name} ${range} → ${newest} (major mới)`);
+        report.major.push(`${label}: ${name} ${range} → ${newest} (new major)`);
       }
       if (wanted === range) continue;
       report.updates.push(`${label}: ${name} ${range} → ${wanted}`);
@@ -134,10 +134,10 @@ for (const file of listFiles(ROOT)) {
 const unique = (lines) => [...new Set(lines)];
 console.log(
   report.updates.length
-    ? `${CHECK_ONLY ? "Cũ" : "Đã nâng"} (cùng major):\n  ${report.updates.join("\n  ")}`
-    : "Mọi phiên bản trong cùng major đều mới nhất.",
+    ? `${CHECK_ONLY ? "Outdated" : "Upgraded"} (same major):\n  ${report.updates.join("\n  ")}`
+    : "Every version is the latest of its major.",
 );
-if (report.major.length) console.log(`Có major mới (xem tay, có thể phá vỡ):\n  ${unique(report.major).join("\n  ")}`);
+if (report.major.length) console.log(`New majors (review by hand, may break):\n  ${unique(report.major).join("\n  ")}`);
 if (!CHECK_ONLY && report.updates.length)
-  console.log("Tiếp theo: format, rồi node tools/test-stack.mjs <stack> cho mọi stack bị đổi.");
+  console.log("Next: format, then node tools/test-stack.mjs <stack> for every changed stack.");
 if (CHECK_ONLY && report.updates.length) process.exit(1);

@@ -1,13 +1,13 @@
 name: Audit
 
-# Lỗ hổng của crate được công bố bất cứ lúc nào, kể cả khi code không đổi: chạy trên mỗi PR và thêm lịch hằng tuần
-# để bắt crate trong Cargo.lock vừa bị báo lỗi (docs/stack/security.md mục 7).
+# Crate vulnerabilities are published at any time, even when the code does not change: run on every PR, plus a weekly
+# schedule to catch crates in Cargo.lock that were just reported (docs/stack/security.md section 7).
 on:
   pull_request:
   push:
     branches: [main, staging]
   schedule:
-    - cron: "0 1 * * 1" # 08:00 thứ Hai giờ Việt Nam
+    - cron: "0 1 * * 1" # Monday 08:00 Vietnam time
   workflow_dispatch:
 
 permissions:
@@ -18,9 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Tải bản cargo-audit dựng sẵn thay vì `cargo install` (biên dịch mất vài phút mỗi lần chạy).
+      # Downloads a prebuilt cargo-audit instead of `cargo install` (compiling takes a few minutes on every run).
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: cargo-audit
-      # Có lỗ hổng thì đỏ. Crate chỉ bị "unmaintained" hay "yanked" thì chỉ cảnh báo, không chặn PR.
+      # Red when there is a vulnerability. Crates that are only "unmaintained" or "yanked" just warn and do not block
+      # the PR.
       - run: cargo audit

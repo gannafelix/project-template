@@ -1,5 +1,5 @@
-// Quy chuẩn được chặn tự động (docs/stack/typescript-standards.md, docs/stack/frontend-standards.md).
-// Thêm quy tắc mới thì ghi lý do bằng comment; không tắt quy tắc để cho qua (AGENTS.md).
+// Standards enforced automatically (docs/stack/typescript-standards.md, docs/stack/frontend-standards.md).
+// When adding a rule, write the reason in a comment; do not turn off a rule to get past it (AGENTS.md).
 import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -7,7 +7,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 const BOUNDARY_PATTERNS = [
-  { group: ["@app/*/src/*"], message: "Chỉ import phần được export của package (@app/db, @app/core)." },
+  { group: ["@app/*/src/*"], message: "Import only what the package exports (@app/db, @app/core)." },
 ];
 
 const TAILWIND_PALETTE =
@@ -15,38 +15,38 @@ const TAILWIND_PALETTE =
 const COLOR_UTILITIES =
   "bg|text|border|ring|fill|stroke|from|to|via|divide|outline|shadow|accent|placeholder|decoration|caret";
 
-/** Chặn màu thô ở cả chuỗi thường lẫn template literal (cva, cn(`…`)): chỉ dùng token của bộ nhận diện. */
+/** Blocks raw colors in both plain strings and template literals (cva, cn(`…`)): use only brand tokens. */
 function rawColorRules(open, close) {
   return [
     {
       selector: `${open}/(^|[\\s:])(${COLOR_UTILITIES})-((${TAILWIND_PALETTE})-\\d{2,3}|white|black)\\b/${close}`,
-      message: "Dùng token của bộ nhận diện (bg-brand, text-ink-muted…), không dùng màu mặc định của Tailwind.",
+      message: "Use brand tokens (bg-brand, text-ink-muted…), not Tailwind's default colors.",
     },
     {
       selector: `${open}/\\[[^\\]]*(#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\()/${close}`,
-      message: "Không viết mã màu trực tiếp trong class. Thêm token vào packages/theme/tokens.css nếu thiếu.",
+      message: "Do not write color codes directly in classes. Add a token to packages/theme/tokens.css if missing.",
     },
   ];
 }
 
-// Chữ hiển thị nằm trong content/vi.ts (docs/stack/frontend-standards.md). Dải À-ỹ phủ chữ tiếng Việt có dấu.
+// User-facing text lives in content/vi.ts (docs/stack/frontend-standards.md). À-ỹ covers accented Vietnamese letters.
 const HARDCODED_TEXT_RULES = [
   {
     selector: "JSXText[value=/[A-Za-zÀ-ỹ]/]",
-    message: "Không viết chữ thẳng trong JSX. Thêm vào content/vi.ts rồi dùng TEXT.<nhóm>.<khóa>.",
+    message: "Do not hardcode text in JSX. Add it to content/vi.ts, then use TEXT.<group>.<key>.",
   },
   {
     selector:
       "JSXAttribute[name.name=/^(placeholder|title|alt|aria-label|label|description)$/] > Literal[value=/[A-Za-zÀ-ỹ]/]",
-    message: "Không viết chữ thẳng trong thuộc tính hiển thị. Thêm vào content/vi.ts rồi dùng TEXT.<nhóm>.<khóa>.",
+    message: "Do not hardcode text in user-facing attributes. Add it to content/vi.ts, then use TEXT.<group>.<key>.",
   },
 ];
 
-/** Chặn chèn HTML thô: một chỗ quên escape là XSS (docs/stack/security.md). */
+/** Blocks inserting raw HTML: one forgotten escape is an XSS (docs/stack/security.md). */
 const NO_DANGEROUS_HTML = {
   selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
   message:
-    "Không dùng dangerouslySetInnerHTML. Cần JSON-LD thì làm một component riêng đã escape và miễn riêng file đó.",
+    "Do not use dangerouslySetInnerHTML. For JSON-LD, make a separate escaped component and exempt only that file.",
 };
 
 const APP_SYNTAX_RULES = [
@@ -96,7 +96,7 @@ export default tseslint.config(
     },
   },
   {
-    // packages/core thuần: không I/O, không framework, không phụ thuộc package khác của dự án.
+    // packages/core is pure: no I/O, no framework, no dependency on the project's other packages.
     files: ["packages/core/**/*.ts"],
     rules: {
       "no-restricted-imports": [
@@ -104,10 +104,10 @@ export default tseslint.config(
         {
           patterns: [
             ...BOUNDARY_PATTERNS,
-            { group: ["@app/*"], message: "packages/core không được phụ thuộc package khác của dự án." },
+            { group: ["@app/*"], message: "packages/core must not depend on the project's other packages." },
             {
               group: ["cloudflare:*", "react", "react-dom", "drizzle-orm*", "postgres"],
-              message: "packages/core phải thuần: không I/O, không framework.",
+              message: "packages/core must be pure: no I/O, no framework.",
             },
           ],
         },
@@ -124,7 +124,7 @@ export default tseslint.config(
             ...BOUNDARY_PATTERNS,
             {
               group: ["react", "react-dom", "cloudflare:*"],
-              message: "packages/db không phụ thuộc app hay framework.",
+              message: "packages/db does not depend on apps or frameworks.",
             },
           ],
         },
@@ -137,7 +137,7 @@ export default tseslint.config(
     rules: { ...reactHooks.configs.recommended.rules },
   },
   {
-    // components/ui là code của shadcn nên được miễn; content/ là nơi duy nhất chứa chữ hiển thị.
+    // components/ui is shadcn code, so it is exempt; content/ is the only place that holds user-facing text.
     files: ["apps/**/*.{ts,tsx}"],
     ignores: ["apps/**/components/ui/**", "apps/**/content/**"],
     rules: {
@@ -146,7 +146,7 @@ export default tseslint.config(
     },
   },
   {
-    // Phân tầng: components/ui → components → features → app. Tầng dưới không import tầng trên.
+    // Layers: components/ui → components → features → app. A lower layer does not import a higher layer.
     files: ["apps/*/components/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
@@ -154,7 +154,7 @@ export default tseslint.config(
         {
           patterns: [
             ...BOUNDARY_PATTERNS,
-            { group: ["@/features/*", "@/app/*"], message: "components/ không import features/ hay app/." },
+            { group: ["@/features/*", "@/app/*"], message: "components/ does not import features/ or app/." },
           ],
         },
       ],
@@ -170,7 +170,7 @@ export default tseslint.config(
             ...BOUNDARY_PATTERNS,
             {
               group: ["@/features/*", "@/app/*", "@/components/*", "!@/components/ui"],
-              message: "components/ui chỉ import lẫn nhau và lib/.",
+              message: "components/ui files import only each other and lib/.",
             },
           ],
         },
@@ -182,7 +182,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [...BOUNDARY_PATTERNS, { group: ["@/app/*"], message: "features/ không import app/." }] },
+        { patterns: [...BOUNDARY_PATTERNS, { group: ["@/app/*"], message: "features/ does not import app/." }] },
       ],
     },
   },

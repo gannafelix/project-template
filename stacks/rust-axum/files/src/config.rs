@@ -29,8 +29,8 @@ impl Config {
         Self::from_lookup(|name| env::var(name).ok())
     }
 
-    /// Đọc cấu hình qua một hàm tra cứu thay vì env trực tiếp: test truyền giá trị cố định, không phụ thuộc biến
-    /// môi trường của máy đang chạy.
+    /// Reads the configuration through a lookup function instead of env directly: tests pass fixed values and do not
+    /// depend on the environment variables of the machine they run on.
     pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let var_or = |name: &str, default: &str| lookup(name).unwrap_or_else(|| default.to_owned());
         let host = var_or("HOST", "127.0.0.1");
@@ -59,7 +59,7 @@ impl Config {
     }
 }
 
-/// "a, b,,c" → ["a", "b", "c"]: bỏ khoảng trắng và mục rỗng (dấu phẩy thừa khi sửa tay file .env).
+/// "a, b,,c" → ["a", "b", "c"]: drops whitespace and empty entries (extra commas from editing .env by hand).
 fn split_list(value: &str) -> Vec<String> {
     value
         .split(',')
@@ -76,7 +76,7 @@ fn parse<T: std::str::FromStr>(name: &'static str, value: String) -> Result<T, C
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)] // Test: hỏng thì panic chính là báo đỏ.
+    #![allow(clippy::unwrap_used, clippy::expect_used)] // Tests: a panic is the failure report.
 
     use super::*;
 
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn invalid_port_is_rejected() {
-        let error = config_with(&[("PORT", "tám nghìn")]).unwrap_err();
+        let error = config_with(&[("PORT", "eight thousand")]).unwrap_err();
         assert!(matches!(
             error,
             ConfigError::Invalid {

@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import vinext from "vinext";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
-/** Cổng cố định: e2e và BRAND.url trỏ tới cổng này. Thêm app thứ hai thì dùng cổng khác. */
+/** Fixed port: e2e and BRAND.url point to it. When adding a second app, use a different port. */
 const DEV_PORT = 5174;
 
 export default defineConfig({

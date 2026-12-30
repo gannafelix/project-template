@@ -5,7 +5,8 @@ node_modules
 next-env.d.ts
 /dist/
 .vinext/*
-# Font Google đã tải về lúc build: commit để build không gọi mạng. Tải lỗi mạng thì vinext lặng lẽ chèn <link> tới
-# Google, CSP chặn và trang mất font (docs/stack/known-issues.md). Đổi độ đậm/subset: build một lần rồi commit lại.
+# Google fonts downloaded at build time: commit them so the build makes no network calls. On a network error vinext
+# silently inserts a <link> to Google, the CSP blocks it and the page loses its font (docs/stack/known-issues.md).
+# When changing weights/subsets: build once, then commit again.
 !.vinext/fonts/
 .cloudflare/

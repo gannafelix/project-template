@@ -1,11 +1,12 @@
 name: Mutation test
 
-# Đo test có thật sự bắt lỗi không (docs/12 mục 4): cargo-mutants cố tình sửa code (đổi phép so sánh, thay giá trị trả
-# về) rồi chạy lại cargo test; bản sửa nào test vẫn xanh ("missed") là chỗ test hở. Chậm nên chạy hằng tuần, không chặn
-# PR. Có bản sửa lọt thì đỏ; danh sách ở artifact (missed.txt). Chạy ở máy: cargo install cargo-mutants && cargo mutants
+# Measures whether tests really catch bugs (docs/12 section 4): cargo-mutants deliberately changes the code (swaps
+# comparisons, replaces return values) and reruns cargo test; any mutation that stays green ("missed") is a gap in the
+# tests. It is slow, so it runs weekly and does not block PRs. Red when a mutation is missed; the list is in the
+# artifact (missed.txt). Run locally: cargo install cargo-mutants && cargo mutants
 on:
   schedule:
-    - cron: "0 3 * * 1" # 10:00 thứ Hai giờ Việt Nam
+    - cron: "0 3 * * 1" # Monday 10:00 Vietnam time
   workflow_dispatch:
 
 permissions:
@@ -21,7 +22,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # Tải bản dựng sẵn thay vì `cargo install` (biên dịch mất vài phút mỗi lần chạy).
+      # Downloads a prebuilt binary instead of `cargo install` (compiling takes a few minutes on every run).
       - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: cargo-mutants

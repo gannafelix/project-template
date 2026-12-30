@@ -1,72 +1,72 @@
-# Bảo mật khi triển khai (stack rust-axum)
+# Deployment security (stack rust-axum)
 
-> Nguyên tắc chung (không tin client, mặc định từ chối, quyền tối thiểu, thất bại thì đóng, dữ liệu cá nhân, ứng phó sự cố) ở `docs/13-security-standards.md`. Tài liệu này ghi cách làm cụ thể trên Axum + SQLx + VPS.
+> The general principles (do not trust the client, deny by default, least privilege, fail closed, personal data, incident response) are in `docs/13-security-standards.md`. This document covers how to do it concretely on Axum + SQLx + VPS.
 
-## 1. Kiểm quyền
+## 1. Permission checks
 
-- Kiểm quyền bằng **extractor** (`AuthUser`, `AdminUser` implement `FromRequestParts`): handler có tham số này thì không thể chạy khi chưa đăng nhập. Extractor đặt trước `Json<...>` trong danh sách tham số để không đọc body của request chưa xác thực.
-- Không dựa vào việc route "không ai biết": mọi route ghi hoặc đọc dữ liệu riêng đều có extractor quyền.
-- **Quyền sở hữu nằm trong câu SQL** (`WHERE id = ? AND owner_id = ?`), kiểm số dòng; không thấy thì trả 404 thay vì 403 để không lộ bản ghi tồn tại.
-- Token, session: so sánh giá trị bí mật bằng so sánh thời gian hằng (crate `subtle` hoặc tương đương), không dùng `==`. Lưu băm của token trong DB, không lưu token thô.
+- Check permissions with an **extractor** (`AuthUser`, `AdminUser` implement `FromRequestParts`): a handler with this parameter cannot run without login. Put the extractor before `Json<...>` in the parameter list so the body of an unauthenticated request is not read.
+- Do not rely on a route being one "nobody knows about": every route that writes or reads private data has a permission extractor.
+- **Ownership is in the SQL statement** (`WHERE id = ? AND owner_id = ?`), check the row count; if nothing is found, return 404 instead of 403 so as not to reveal that the record exists.
+- Tokens, sessions: compare secret values with a constant-time comparison (the `subtle` crate or equivalent), not `==`. Store a hash of the token in the DB, not the raw token.
 
-## 2. Đầu vào
+## 2. Input
 
-- Mọi input qua struct có kiểu + validate (`api-standards.md` mục 4). Chuỗi có giới hạn độ dài bằng hằng số có tên.
-- `RequestBodyLimitLayer` cho mọi route; body quá lớn bị chặn trước khi deserialize.
-- `TimeoutLayer` cho mọi route; request treo không giữ tài nguyên mãi.
-- Không ghép SQL bằng `format!` (`database-standards.md` mục 5).
-- Tệp tải lên (nếu có): giới hạn cỡ riêng cho route đó, kiểm loại thật theo byte đầu, lưu với tên ngẫu nhiên ngoài thư mục code, không phục vụ lại với `Content-Type` do người dùng khai báo.
+- All input goes through typed structs + validation (`api-standards.md` section 4). Strings have a length limit from a named constant.
+- `RequestBodyLimitLayer` on every route; a body that is too large is blocked before deserialization.
+- `TimeoutLayer` on every route; a hung request does not hold resources forever.
+- Do not build SQL with `format!` (`database-standards.md` section 5).
+- Uploaded files (if any): a separate size limit for that route, check the real type from the first bytes, store under a random name outside the code folder, do not serve them back with the `Content-Type` the user declared.
 
-## 3. CORS và header
+## 3. CORS and headers
 
-- CORS chỉ liệt kê domain thật (`CORS_ORIGINS`), không `Any`, không phản chiếu `Origin`. Bật `allow_credentials` chỉ khi dùng cookie, và khi đó tuyệt đối không mở rộng danh sách origin.
-- API trả JSON nên header bảo mật tối thiểu (đặt ở Caddy hoặc bằng `SetResponseHeaderLayer` của tower-http):
+- CORS lists only real domains (`CORS_ORIGINS`), no `Any`, no reflected `Origin`. Turn on `allow_credentials` only when using cookies, and in that case never widen the origin list.
+- The API returns JSON, so the minimum security headers are (set in Caddy or with tower-http's `SetResponseHeaderLayer`):
 
-| Header                      | Giá trị                                  |
-| --------------------------- | ---------------------------------------- |
-| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`    |
-| `X-Content-Type-Options`    | `nosniff`                                |
-| `Referrer-Policy`           | `no-referrer`                            |
-| `Cache-Control`             | `no-store` cho phản hồi có dữ liệu riêng |
+| Header                      | Value                                      |
+| --------------------------- | ------------------------------------------ |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`      |
+| `X-Content-Type-Options`    | `nosniff`                                  |
+| `Referrer-Policy`           | `no-referrer`                              |
+| `Cache-Control`             | `no-store` for responses with private data |
 
-- Ẩn thông tin phiên bản không cần thiết: `/health` chỉ trả `status` và `version` của ứng dụng, không trả thông tin máy chủ, đường dẫn, biến môi trường.
+- Hide unnecessary version information: `/health` returns only the application's `status` and `version`, no server information, paths or environment variables.
 
-## 4. Chống lạm dụng và rate limit
+## 4. Abuse prevention and rate limit
 
-- Endpoint công khai có ghi dữ liệu (form liên hệ, đăng ký `leads`…) phải có giới hạn số lần.
-- **IP thật**: sau Caddy, IP client nằm ở header `X-Forwarded-For` do **Caddy đặt**. Chỉ tin header này khi kết nối đến từ `127.0.0.1` (proxy của mình); ứng dụng không nghe cổng công khai nên điều kiện này đúng khi triển khai như `deployment.md`. Không tin header này nếu server mở thẳng ra Internet.
-- Một tiến trình duy nhất nên bộ đếm trong bộ nhớ (ví dụ `tower_governor`) dùng được cho chặn dồn dập ngắn hạn; mất khi khởi động lại. Giới hạn theo giờ, theo ngày thì đếm dòng trong DB (theo IP đã băm, có index `(ip_hash, created_at)`).
-- IP lưu dạng **HMAC-SHA256 có salt bí mật**, không lưu IP thô. IPv6 giới hạn theo dải /64.
-- Thông báo khi bị chặn chung chung (429), không nói trúng luật nào.
+- Public endpoints that write data (contact forms, `leads` sign-ups…) must have a rate limit.
+- **Real IP**: behind Caddy, the client IP is in the `X-Forwarded-For` header **set by Caddy**. Trust this header only when the connection comes from `127.0.0.1` (your own proxy); the application does not listen on a public port, so this condition holds when deployed as in `deployment.md`. Do not trust this header if the server is exposed directly to the Internet.
+- There is a single process, so an in-memory counter (for example `tower_governor`) works for stopping short bursts; it is lost on restart. For hourly or daily limits, count rows in the DB (by hashed IP, with an index on `(ip_hash, created_at)`).
+- Store IPs as **HMAC-SHA256 with a secret salt**, never the raw IP. Limit IPv6 by /64 range.
+- The message when blocked is generic (429) and does not say which rule was hit.
 
-## 5. Log
+## 5. Logs
 
-- **Không bao giờ ghi vào log**: dữ liệu cá nhân, IP thô, token, cookie, header `Authorization`, body request, secret.
-- `TraceLayer` mặc định log method, đường dẫn, mã trạng thái, thời gian. Không bật log header hay body. Query string có thể chứa dữ liệu nhạy cảm: không đưa token, email vào query.
-- Lỗi DB chỉ log trong `AppError::into_response` (`tracing::error!(error = %err, ...)`); client chỉ nhận `"internal error"`. `sqlx::Error` không chứa giá trị bind, nhưng thông điệp ràng buộc (`UNIQUE constraint failed: leads.email`) lộ tên bảng, cột: không bao giờ trả cho client.
-- Mỗi request có `x-request-id` (trả cho client, có trong log) để đối chiếu mà không cần log dữ liệu cá nhân.
+- **Never write to the log**: personal data, raw IPs, tokens, cookies, the `Authorization` header, request bodies, secrets.
+- `TraceLayer` by default logs the method, path, status code and duration. Do not turn on header or body logging. The query string may contain sensitive data: do not put tokens or emails in the query.
+- DB errors are logged only in `AppError::into_response` (`tracing::error!(error = %err, ...)`); the client gets only `"internal error"`. `sqlx::Error` does not contain bound values, but constraint messages (`UNIQUE constraint failed: leads.email`) reveal table and column names: never return them to the client.
+- Every request has an `x-request-id` (returned to the client, present in the log) for matching without logging personal data.
 
-## 6. Secret
+## 6. Secrets
 
-- Secret chỉ ở biến môi trường: `.env` ở máy, `EnvironmentFile` (systemd) hoặc `env_file` (Docker Compose) trên VPS. File `.env` trên VPS quyền `600`, chủ là user chạy dịch vụ.
-- `.gitignore` và `.dockerignore` chặn `.env`. `.env.example` chỉ chứa giá trị giả; thêm secret mới thì thêm dòng giả vào `.env.example` cùng PR.
-- Đọc secret một lần trong `Config::from_env()`. Kiểu chứa secret không `derive(Debug)` in ra giá trị (tự viết `Debug` che đi, hoặc dùng crate `secrecy`), để `tracing` hay `{:?}` không lỡ in ra.
-- Tạo khóa bằng `openssl rand -base64 32`. Lộ secret: thay giá trị mới trên VPS, khởi động lại dịch vụ. Lộ trong commit thì bắt buộc thay; xóa khỏi lịch sử Git không thay thế được.
+- Secrets are only in environment variables: `.env` locally, `EnvironmentFile` (systemd) or `env_file` (Docker Compose) on the VPS. The `.env` file on the VPS has mode `600` and is owned by the user running the service.
+- `.gitignore` and `.dockerignore` block `.env`. `.env.example` contains only fake values; when adding a new secret, add a fake line to `.env.example` in the same PR.
+- Read secrets once in `Config::from_env()`. A type that holds a secret must not have a `derive(Debug)` that prints the value (write your own `Debug` that masks it, or use the `secrecy` crate), so `tracing` or `{:?}` does not print it by accident.
+- Generate keys with `openssl rand -base64 32`. When a secret leaks: set a new value on the VPS, restart the service. If it leaked in a commit, replacing it is mandatory; removing it from Git history is not a substitute.
 
-## 7. Máy chủ và phụ thuộc
+## 7. Server and dependencies
 
-- Ứng dụng nghe `127.0.0.1`; chỉ 22, 80, 443 mở ra ngoài. SSH bằng khóa, tắt đăng nhập mật khẩu và root.
-- Chạy bằng user không phải root, hạn chế quyền ghi (systemd `ProtectSystem=strict`, `ReadWritePaths`; Docker `USER app`).
-- Cập nhật bản vá hệ điều hành và image cơ sở định kỳ (build lại image để lấy `debian:stable-slim` mới).
-- `cargo audit` (hoặc `cargo deny check advisories`) chạy trong CI để bắt crate có lỗ hổng đã công bố. `Cargo.lock` được commit, build bằng `--locked`.
-- GitHub Actions: action ghim theo commit SHA kèm chú thích phiên bản, workflow khai báo `permissions: contents: read`. Quét secret (ví dụ gitleaks) trên mỗi PR.
+- The application listens on `127.0.0.1`; only 22, 80, 443 are open to the outside. SSH with keys, password and root login turned off.
+- Run as a non-root user with restricted write access (systemd `ProtectSystem=strict`, `ReadWritePaths`; Docker `USER app`).
+- Apply operating system and base image patches regularly (rebuild the image to get the new `debian:stable-slim`).
+- `cargo audit` (or `cargo deny check advisories`) runs in CI to catch crates with published vulnerabilities. `Cargo.lock` is committed, builds use `--locked`.
+- GitHub Actions: actions pinned by commit SHA with a version comment, workflows declare `permissions: contents: read`. Secret scanning (for example gitleaks) on every PR.
 
-## 8. Checklist mỗi PR (phần riêng của stack)
+## 8. Checklist for every PR (stack-specific part)
 
-- [ ] Handler mới có extractor quyền, hoặc kiểm chủ sở hữu trong SQL?
-- [ ] Input qua struct có kiểu, chuỗi có giới hạn độ dài, giá trị lạ không gây 500?
-- [ ] Không `format!` ghép SQL, không `unwrap` trong handler?
-- [ ] Lỗi 500 không lộ chi tiết; log không có dữ liệu cá nhân, token, body?
-- [ ] Endpoint công khai mới có rate limit?
-- [ ] Origin mới trong CORS là domain thật?
-- [ ] Secret mới đọc qua `Config`, có dòng giả trong `.env.example`, không in ra bằng `Debug`?
+- [ ] Does the new handler have a permission extractor, or check ownership in SQL?
+- [ ] Does input go through typed structs, do strings have a length limit, do unexpected values not cause a 500?
+- [ ] No `format!` to build SQL, no `unwrap` in handlers?
+- [ ] Do 500 errors reveal no details; does the log contain no personal data, tokens or bodies?
+- [ ] Does the new public endpoint have a rate limit?
+- [ ] Is the new CORS origin a real domain?
+- [ ] Is the new secret read through `Config`, with a fake line in `.env.example`, and not printed by `Debug`?

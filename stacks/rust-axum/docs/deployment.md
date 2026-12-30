@@ -1,60 +1,60 @@
-# Triển khai (stack rust-axum)
+# Deployment (stack rust-axum)
 
-> Một file chạy trên VPS, sau reverse proxy lo HTTPS. Hai cách: Docker Compose (khuyên dùng) hoặc systemd (không Docker, nhẹ nhất). Mẫu file nằm ở `Dockerfile`, `docker-compose.yml`, `deploy/`.
+> One executable on a VPS, behind a reverse proxy that handles HTTPS. Two ways: Docker Compose (recommended) or systemd (no Docker, the lightest). Template files are in `Dockerfile`, `docker-compose.yml`, `deploy/`.
 
-## 1. Nguyên tắc
+## 1. Principles
 
-1. **Ứng dụng chỉ nghe `127.0.0.1`.** Chỉ reverse proxy (Caddy) mở cổng 80/443 ra Internet.
-2. **Chạy bằng user không phải root**, chỉ ghi được vào thư mục dữ liệu.
-3. **Giới hạn RAM và CPU** để một lỗi rò bộ nhớ không làm treo cả VPS.
-4. **Dữ liệu nằm ngoài container/thư mục code**, build lại không mất, sao lưu được.
-5. **Tắt êm:** SIGTERM thì chờ request đang chạy xong rồi đóng DB.
+1. **The application listens only on `127.0.0.1`.** Only the reverse proxy (Caddy) opens ports 80/443 to the Internet.
+2. **Runs as a non-root user** that can write only to the data folder.
+3. **Limit RAM and CPU** so a memory leak does not hang the whole VPS.
+4. **Data lives outside the container/code folder**: it survives rebuilds and can be backed up.
+5. **Graceful shutdown:** on SIGTERM, wait for running requests to finish, then close the DB.
 
 ## 2. Docker Compose
 
 ```bash
 git clone <repo> && cd <repo>
-cp .env.example .env        # sửa CORS_ORIGINS thành domain thật, LOG_FORMAT=json
+cp .env.example .env        # change CORS_ORIGINS to the real domain, LOG_FORMAT=json
 docker compose up -d --build
 curl http://127.0.0.1:8080/health
 ```
 
-- **`Dockerfile` hai giai đoạn:** giai đoạn build dùng `rust:1-slim`, build phụ thuộc trước bằng `main.rs` rỗng để Docker cache lớp phụ thuộc, rồi mới chép `src/` và `migrations/`. Giai đoạn chạy dùng `debian:stable-slim`, chỉ chứa file chạy, `ca-certificates`, `curl` (cho healthcheck), chạy bằng user hệ thống `app`.
-- `HEALTHCHECK` gọi `/health` mỗi 30 giây.
+- **Two-stage `Dockerfile`:** the build stage uses `rust:1-slim` and builds the dependencies first with an empty `main.rs` so Docker caches the dependency layer, then copies `src/` and `migrations/`. The run stage uses `debian:stable-slim`, contains only the executable, `ca-certificates` and `curl` (for the healthcheck), and runs as the system user `app`.
+- `HEALTHCHECK` calls `/health` every 30 seconds.
 - **`docker-compose.yml`:**
 
-| Khóa                | Giá trị trong mẫu     | Vì sao                                                                             |
-| ------------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| `ports`             | `127.0.0.1:8080:8080` | Cổng chỉ mở trên máy, không ra Internet (Docker tự mở firewall nếu bỏ `127.0.0.1`) |
-| `environment.HOST`  | `0.0.0.0`             | Trong container phải nghe mọi giao diện để cổng map vào được                       |
-| `env_file`          | `.env`                | Secret và cấu hình, không nằm trong image                                          |
-| `volumes`           | `./data:/app/data`    | File SQLite nằm trên máy chủ, sống qua mỗi lần build lại                           |
-| `mem_limit`, `cpus` | `256m`, `1.0`         | Chặn tiến trình hỏng chiếm hết VPS                                                 |
-| `restart`           | `unless-stopped`      | Tự bật lại sau lỗi hoặc khởi động lại máy                                          |
+| Key                 | Value in the template | Why                                                                                                                 |
+| ------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `ports`             | `127.0.0.1:8080:8080` | The port is open only on the host, not to the Internet (Docker opens the firewall itself if `127.0.0.1` is dropped) |
+| `environment.HOST`  | `0.0.0.0`             | Inside the container it must listen on all interfaces for the mapped port to reach it                               |
+| `env_file`          | `.env`                | Secrets and configuration, not in the image                                                                         |
+| `volumes`           | `./data:/app/data`    | The SQLite file is on the host and survives every rebuild                                                           |
+| `mem_limit`, `cpus` | `256m`, `1.0`         | Stops a broken process from taking the whole VPS                                                                    |
+| `restart`           | `unless-stopped`      | Restarts automatically after an error or a machine reboot                                                           |
 
-- Cập nhật: `git pull && docker compose up -d --build`. Migration chạy khi server khởi động.
-- `.dockerignore` loại `target`, `data`, `.env`, `.git`: build nhanh hơn và không đưa secret vào image.
+- Update: `git pull && docker compose up -d --build`. Migrations run when the server starts.
+- `.dockerignore` excludes `target`, `data`, `.env`, `.git`: builds are faster and secrets do not get into the image.
 
-## 3. systemd (không Docker)
+## 3. systemd (no Docker)
 
-1. Build bản release trên máy Linux cùng kiến trúc với VPS (hoặc trên chính VPS): `cargo build --release --locked`.
-2. Tạo user hệ thống, chép `target/release/<app>` vào `/opt/<app>/`, tạo `/opt/<app>/.env` (quyền `600`, chủ là user đó) và thư mục `/opt/<app>/data`.
+1. Build the release on a Linux machine with the same architecture as the VPS (or on the VPS itself): `cargo build --release --locked`.
+2. Create a system user, copy `target/release/<app>` into `/opt/<app>/`, create `/opt/<app>/.env` (mode `600`, owned by that user) and the folder `/opt/<app>/data`.
 3. `sudo cp deploy/<app>.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now <app>`.
 
-Các dòng quan trọng trong file service:
+Important lines in the service file:
 
-| Dòng                                                                   | Vì sao                                       |
-| ---------------------------------------------------------------------- | -------------------------------------------- |
-| `User=`, `Group=`                                                      | Không chạy bằng root                         |
-| `EnvironmentFile=/opt/<app>/.env`                                      | Biến môi trường và secret                    |
-| `Restart=on-failure`, `RestartSec=3`                                   | Tự bật lại khi tiến trình chết (kể cả panic) |
-| `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp` | Thu hẹp quyền của tiến trình                 |
-| `ReadWritePaths=/opt/<app>/data`                                       | Chỉ ghi được vào thư mục dữ liệu             |
-| `MemoryMax=256M`                                                       | Giới hạn RAM                                 |
+| Line                                                                   | Why                                                              |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `User=`, `Group=`                                                      | Does not run as root                                             |
+| `EnvironmentFile=/opt/<app>/.env`                                      | Environment variables and secrets                                |
+| `Restart=on-failure`, `RestartSec=3`                                   | Restarts automatically when the process dies (including a panic) |
+| `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp` | Narrow the process's privileges                                  |
+| `ReadWritePaths=/opt/<app>/data`                                       | Can write only to the data folder                                |
+| `MemoryMax=256M`                                                       | RAM limit                                                        |
 
-- Xem log: `journalctl -u <app> -f`.
+- View logs: `journalctl -u <app> -f`.
 
-## 4. HTTPS với Caddy
+## 4. HTTPS with Caddy
 
 `deploy/Caddyfile`:
 
@@ -65,28 +65,28 @@ api.example.com {
 }
 ```
 
-- Caddy tự lấy và gia hạn chứng chỉ Let's Encrypt. DNS của domain phải trỏ về VPS và cổng 80, 443 mở trước khi bật Caddy.
-- Có thể dùng Nginx thay thế; khi đó tự lo chứng chỉ (certbot).
-- Firewall (ví dụ `ufw`): chỉ mở 22, 80, 443.
+- Caddy obtains and renews Let's Encrypt certificates automatically. The domain's DNS must point to the VPS and ports 80 and 443 must be open before starting Caddy.
+- Nginx can be used instead; you then manage certificates yourself (certbot).
+- Firewall (for example `ufw`): open only 22, 80, 443.
 
-## 5. Biến môi trường production
+## 5. Production environment variables
 
-- `HOST=127.0.0.1` (systemd) hoặc `0.0.0.0` trong container (Compose đã đặt).
-- `CORS_ORIGINS`: chỉ domain thật của website, có `https://`, không dấu `/` cuối.
-- `LOG_FORMAT=json` để log một dòng mỗi sự kiện, dễ lọc.
-- `RUST_LOG=<crate>=info,tower_http=info`. Không để `debug` ở production.
+- `HOST=127.0.0.1` (systemd) or `0.0.0.0` inside the container (Compose already sets it).
+- `CORS_ORIGINS`: only the website's real domains, with `https://`, without a trailing `/`.
+- `LOG_FORMAT=json` to log one line per event, easy to filter.
+- `RUST_LOG=<crate>=info,tower_http=info`. Do not leave `debug` on in production.
 
-## 6. Sao lưu
+## 6. Backup
 
-- Dùng `sqlite3 ... ".backup '...'"` hoặc `VACUUM INTO`, **không** chép thẳng file `.db` (`database-standards.md` mục 7).
-- Chạy theo lịch (cron hoặc systemd timer), đặt tên theo ngày, xóa bản cũ quá số ngày quy định.
-- Chép bản sao lưu **ra ngoài VPS** (object storage, máy khác). Bản sao nằm trên cùng ổ đĩa không cứu được khi mất VPS.
-- Thử khôi phục định kỳ: chép bản sao lưu về máy, chạy server với `DATABASE_URL` trỏ tới nó, gọi `/health` và vài API đọc.
+- Use `sqlite3 ... ".backup '...'"` or `VACUUM INTO`; **do not** copy the `.db` file directly (`database-standards.md` section 7).
+- Run on a schedule (cron or a systemd timer), name files by date, delete old copies past the set number of days.
+- Copy the backups **off the VPS** (object storage, another machine). A copy on the same disk does not help when the VPS is lost.
+- Test the restore periodically: copy a backup to your machine, run the server with `DATABASE_URL` pointing to it, call `/health` and a few read APIs.
 
-## 7. Checklist khi deploy
+## 7. Deploy checklist
 
-- [ ] `commands.check` xanh, CI xanh.
-- [ ] Migration mới tương thích ngược với bản đang chạy (expand → contract)?
-- [ ] Đã sao lưu DB trước khi deploy có migration?
-- [ ] Biến môi trường mới đã thêm vào `.env` trên VPS (và `.env.example` trong repo)?
-- [ ] Sau deploy: `curl https://<domain>/health` trả 200, log không có lỗi.
+- [ ] `commands.check` is green, CI is green.
+- [ ] Are new migrations backward compatible with the running version (expand → contract)?
+- [ ] Was the DB backed up before a deploy that has migrations?
+- [ ] Were new environment variables added to `.env` on the VPS (and to `.env.example` in the repo)?
+- [ ] After the deploy: `curl https://<domain>/health` returns 200, no errors in the log.

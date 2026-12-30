@@ -1,36 +1,36 @@
-# Quy chuẩn C# (stack dotnet-postgres)
+# C# standards (stack dotnet-postgres)
 
-> Bổ sung cho `docs/06-coding-standards.md`. Máy đã chặn phần lớn (analyzer, `.globalconfig`, `dotnet format`); file này
-> ghi điều máy không chặn được và lý do của luật.
+> Adds to `docs/06-coding-standards.md`. Machines already block most things (analyzers, `.globalconfig`, `dotnet format`);
+> this file covers what machines cannot block and the reasons behind the rules.
 
-## 1. Kiểu và null
+## 1. Types and null
 
-- Nullable bật cho mọi project. `string?` nghĩa là có thể thiếu; không dùng `!` để tắt cảnh báo, kiểm null hoặc đổi kiểu.
-- Id và giá trị nghiệp vụ dùng `readonly record struct` có kiểm tra trong constructor (`OrderId`, `Money`, `ContainerNumber`): không truyền nhầm id này vào chỗ id kia.
-- Trạng thái là `enum`; `switch` expression trên enum phải xử lý đủ mọi giá trị (analyzer CS8509 báo thiếu).
-- Tiền: `long` xu (như `Money`) hoặc `decimal`. Không `double`, `float`.
-- Thời gian: `DateTimeOffset` lưu UTC, chỉ đổi múi giờ khi hiển thị. Ngày không có giờ: `DateOnly`.
+- Nullable is on for every project. `string?` means it may be missing; do not use `!` to silence a warning, check for null or change the type.
+- Ids and business values use a `readonly record struct` with validation in the constructor (`OrderId`, `Money`, `ContainerNumber`): one id cannot be passed by mistake where another is expected.
+- States are an `enum`; a `switch` expression over an enum must handle every value (analyzer CS8509 reports missing ones).
+- Money: `long` cents (like `Money`) or `decimal`. No `double`, `float`.
+- Time: `DateTimeOffset` stored in UTC, converted to a time zone only for display. Dates without a time: `DateOnly`.
 
-## 2. Hàm và lớp
+## 2. Functions and classes
 
-- Lớp không thiết kế để kế thừa thì `sealed`. Kiểu chỉ dùng trong tính năng thì `internal`.
-- Constructor chính (`class X(IDep dep)`) cho dịch vụ nhận phụ thuộc qua DI.
-- Hàm thuần ở `Core` là `static` hoặc phương thức của kiểu giá trị; không nhận `DbContext`, `HttpContext`, `ILogger`.
-- Lỗi nghiệp vụ dự đoán được (hết chỗ, sai trạng thái) trả về kết quả có kiểu (ví dụ `record Rejected(string Reason)`); exception dành cho lỗi lập trình và lỗi hạ tầng.
+- Classes not designed for inheritance are `sealed`. Types used only inside the feature are `internal`.
+- Primary constructors (`class X(IDep dep)`) for services that receive dependencies through DI.
+- Pure functions in `Core` are `static` or methods of a value type; they do not take `DbContext`, `HttpContext` or `ILogger`.
+- Expected business errors (no room left, wrong state) return a typed result (for example `record Rejected(string Reason)`); exceptions are for programming errors and infrastructure errors.
 
 ## 3. Async
 
-- Mọi hàm I/O là `async Task`/`ValueTask`, nhận `CancellationToken` và truyền tiếp (CA2016 là lỗi).
-- Không `.Result`, `.Wait()`, `async void` (trừ event handler WPF). Không `Task.Run` trong ASP.NET Core để "chạy nền": dùng `BackgroundService`.
+- Every I/O function is `async Task`/`ValueTask`, takes a `CancellationToken` and passes it on (CA2016 is an error).
+- No `.Result`, `.Wait()`, `async void` (except WPF event handlers). No `Task.Run` in ASP.NET Core to "run in the background": use `BackgroundService`.
 
-## 4. Ứng dụng WPF
+## 4. WPF app
 
-- Code trong `*.xaml.cs` chỉ gán dữ liệu và chuyển sự kiện; quyết định (khi nào báo động, tính giờ) gọi hàm ở `Core`.
-- Lớp sinh từ XAML là `public` (WPF sinh phần `partial` là `public`).
-- Gọi API bằng một `HttpClient` dùng chung; không chặn luồng giao diện (`await`, không `.Result`).
+- Code in `*.xaml.cs` only assigns data and forwards events; decisions (when to raise an alarm, time calculations) call functions in `Core`.
+- Classes generated from XAML are `public` (WPF generates the `partial` part as `public`).
+- Call the API with one shared `HttpClient`; do not block the UI thread (`await`, no `.Result`).
 
-## 5. Không được
+## 5. Not allowed
 
-- `#pragma warning disable`, `[SuppressMessage]`, thêm mã vào `<NoWarn>` để cho qua. Luật sai cho cả dự án thì sửa `.globalconfig` kèm lý do trong PR.
-- `dynamic`, reflection để gọi code của chính dự án, `unsafe`.
-- Đọc `Environment.GetEnvironmentVariable` hay `IConfiguration` ngoài `Program.cs` và lớp options.
+- `#pragma warning disable`, `[SuppressMessage]`, adding codes to `<NoWarn>` to get past a warning. If a rule is wrong for the whole project, change `.globalconfig` and give the reason in the PR.
+- `dynamic`, reflection to call the project's own code, `unsafe`.
+- Reading `Environment.GetEnvironmentVariable` or `IConfiguration` outside `Program.cs` and options classes.

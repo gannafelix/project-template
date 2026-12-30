@@ -1,30 +1,30 @@
 # Deployment: {{PROJECT_NAME}}
 
-> Theo khung của stack nextjs-cloudflare. Điền domain, nhà cung cấp Postgres, vùng (region) thật, rồi cập nhật tình
-> trạng trong [README](./README.md).
+> Follows the skeleton of the nextjs-cloudflare stack. Fill in the real domain, Postgres provider and region, then
+> update the status in the [README](./README.md).
 
 ```mermaid
 flowchart LR
-  dev["Lập trình viên<br/><i>Người</i>"]
-  user["Người dùng<br/><i>Trình duyệt</i>"]
+  dev["Developer<br/><i>Person</i>"]
+  user["User<br/><i>Browser</i>"]
 
   subgraph gh["GitHub"]
-    repo["Repo + Actions<br/><i>CI: check, e2e, quét secret</i>"]
+    repo["Repo + Actions<br/><i>CI: check, e2e, secret scanning</i>"]
   end
 
-  subgraph edge["Cloudflare (mạng biên toàn cầu)"]
+  subgraph edge["Cloudflare (global edge network)"]
     dns["DNS + TLS<br/><i>example.com</i>"]
-    worker["Worker apps/web<br/><i>bản build vinext</i>"]
-    secrets["Secret của Worker<br/><i>wrangler secret</i>"]
+    worker["Worker apps/web<br/><i>vinext build</i>"]
+    secrets["Worker secrets<br/><i>wrangler secret</i>"]
     hd["Hyperdrive"]
   end
 
-  subgraph dbhost["Nhà cung cấp Postgres (ví dụ Neon)"]
-    pg[("PostgreSQL<br/><i>sao lưu tự động của nhà cung cấp</i>")]
+  subgraph dbhost["Postgres provider (for example Neon)"]
+    pg[("PostgreSQL<br/><i>provider's automatic backups</i>")]
   end
 
-  dev -->|"git push, mở PR"| repo
-  repo -->|"Deploy khi gộp vào main"| worker
+  dev -->|"git push, open PR"| repo
+  repo -->|"Deploy on merge to main"| worker
   user -->|"HTTPS"| dns --> worker
   secrets -.->|"binding"| worker
   worker --> hd -->|"TLS"| pg
@@ -37,9 +37,9 @@ flowchart LR
   class pg store
 ```
 
-| Môi trường | Nơi chạy                        | Ghi chú                                                     |
-| ---------- | ------------------------------- | ----------------------------------------------------------- |
-| Máy dev    | `pnpm dev` + Postgres trong Docker (`pnpm db:up`) | Secret ở `.dev.vars`                       |
-| Production | Cloudflare Workers + Postgres   | Secret bằng `wrangler secret`; migration chạy trước khi deploy |
+| Environment | Runs on                                        | Notes                                                        |
+| ----------- | ---------------------------------------------- | ------------------------------------------------------------ |
+| Dev machine | `pnpm dev` + Postgres in Docker (`pnpm db:up`) | Secrets in `.dev.vars`                                       |
+| Production  | Cloudflare Workers + Postgres                  | Secrets with `wrangler secret`; migrations run before deploy |
 
-**Nguồn sự thật:** `apps/*/cloudflare.config.ts`, `.github/workflows/`, `docker-compose.yml`, `docs/stack/architecture.md`.
+**Source of truth:** `apps/*/cloudflare.config.ts`, `.github/workflows/`, `docker-compose.yml`, `docs/stack/architecture.md`.

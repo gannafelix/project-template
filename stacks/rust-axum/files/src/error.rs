@@ -37,7 +37,7 @@ impl IntoResponse for AppError {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)] // Test: hỏng thì panic chính là báo đỏ.
+    #![allow(clippy::unwrap_used, clippy::expect_used)] // Tests: a panic is the failure report.
 
     use super::*;
     use http_body_util::BodyExt;
@@ -59,20 +59,20 @@ mod tests {
 
     #[tokio::test]
     async fn bad_request_shows_its_message() {
-        let error = AppError::BadRequest("thiếu số điện thoại".to_owned());
+        let error = AppError::BadRequest("missing phone number".to_owned());
         assert_eq!(
             respond(error).await,
             (
                 StatusCode::BAD_REQUEST,
-                json!({ "error": "thiếu số điện thoại" })
+                json!({ "error": "missing phone number" })
             )
         );
     }
 
-    // Chi tiết lỗi DB (tên bảng, câu SQL) chỉ vào log, không bao giờ trả cho client.
+    // DB error details (table names, SQL statements) go only to the log, never to the client.
     #[tokio::test]
     async fn database_error_hides_the_cause() {
-        let error = AppError::Database(sqlx::Error::Protocol("bảng users bị khóa".to_owned()));
+        let error = AppError::Database(sqlx::Error::Protocol("users table locked".to_owned()));
         let (status, body) = respond(error).await;
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(body, json!({ "error": "internal error" }));

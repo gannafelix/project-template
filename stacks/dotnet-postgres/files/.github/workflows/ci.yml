@@ -5,11 +5,12 @@ on:
   push:
     branches: [main, staging]
 
-# Quyền tối thiểu cho GITHUB_TOKEN: CI chỉ cần đọc code.
+# Least privilege for GITHUB_TOKEN: CI only needs to read the code.
 permissions:
   contents: read
 
-# Action ghim theo SHA của commit (thẻ phiên bản có thể bị dời sang code khác); Dependabot tự cập nhật SHA và chú thích.
+# Actions are pinned by commit SHA (a version tag can be moved to different code); Dependabot updates the SHA and the
+# comment.
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -20,17 +21,18 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet tool restore
-      # Restore cũng kiểm lỗ hổng gói (NuGetAudit trong Directory.Build.props): có lỗ hổng từ mức moderate thì đỏ.
+      # Restore also checks package vulnerabilities (NuGetAudit in Directory.Build.props): moderate or higher is red.
       - run: dotnet restore
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build --no-restore
-      # Test server dựng PostgreSQL thật bằng Testcontainers; runner Ubuntu có sẵn Docker.
+      # Server tests start a real PostgreSQL with Testcontainers; the Ubuntu runner already has Docker.
       - run: dotnet test --no-build
-      # Dockerfile còn build được: lỗi ở đây chỉ lộ ra lúc deploy nếu không kiểm ở CI.
+      # The Dockerfile still builds: without this check in CI, an error here would only show up at deploy time.
       - run: docker build --tag {{SLUG}}-server:ci .
 
-  # Thử deploy thật: dựng Compose như trên máy chủ bằng deploy/deploy.sh, mật khẩu dùng một lần. Bắt lỗi ở Compose,
-  # Dockerfile, migration hay script deploy làm hỏng lần deploy (hoặc máy dev) trước khi gộp.
+  # A real trial deploy: bring up Compose as on the server with deploy/deploy.sh and throwaway passwords. Catches errors
+  # in Compose, the Dockerfile, migrations or the deploy script that would break a deploy (or a dev machine) before
+  # merging.
   compose-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20

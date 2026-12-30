@@ -1,34 +1,34 @@
 # Deployment: {{PROJECT_NAME}}
 
-> Theo khung của stack rust-axum (`docs/stack/deployment.md`). Chọn Docker Compose **hoặc** systemd, xóa cách còn lại,
-> điền domain và nơi sao lưu thật, rồi cập nhật tình trạng trong [README](./README.md).
+> From the skeleton of the rust-axum stack (`docs/stack/deployment.md`). Choose Docker Compose **or** systemd, delete the
+> other one, fill in the real domain and backup location, then update the status in the [README](./README.md).
 
 ```mermaid
 flowchart LR
-  dev["Lập trình viên<br/><i>Người</i>"]
-  client["Website / ứng dụng gọi API"]
+  dev["Developer<br/><i>Person</i>"]
+  client["Website / app calling the API"]
 
   subgraph gh["GitHub"]
     repo["Repo + Actions<br/><i>CI: fmt, clippy, test, docker build, audit</i>"]
   end
 
-  subgraph vps["VPS Linux"]
+  subgraph vps["Linux VPS"]
     caddy["Caddy :443<br/><i>api.example.com</i>"]
-    subgraph run["Docker Compose hoặc systemd"]
-      app["{{SLUG}}<br/><i>user không phải root, giới hạn 256 MB RAM</i><br/>nghe 127.0.0.1:8080"]
+    subgraph run["Docker Compose or systemd"]
+      app["{{SLUG}}<br/><i>non-root user, 256 MB RAM limit</i><br/>listens on 127.0.0.1:8080"]
     end
-    data[("data/app.db<br/><i>SQLite, ngoài container</i>")]
-    env[".env<br/><i>quyền 600, secret</i>"]
+    data[("data/app.db<br/><i>SQLite, outside the container</i>")]
+    env[".env<br/><i>mode 600, secrets</i>"]
   end
 
-  backup[("Nơi sao lưu<br/><i>ngoài VPS</i>")]
+  backup[("Backup location<br/><i>outside the VPS</i>")]
 
-  dev -->|"git push, mở PR"| repo
-  repo -.->|"git pull trên VPS rồi build lại"| app
-  client -->|"HTTPS"| caddy -->|"HTTP nội bộ"| app
+  dev -->|"git push, open PR"| repo
+  repo -.->|"git pull on the VPS, then rebuild"| app
+  client -->|"HTTPS"| caddy -->|"Internal HTTP"| app
   app --> data
   env -.->|"EnvironmentFile / env_file"| app
-  data -.->|"sao lưu định kỳ"| backup
+  data -.->|"periodic backup"| backup
 
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef infra fill:#1168bd,stroke:#0b4884,color:#fff
@@ -38,10 +38,10 @@ flowchart LR
   class data,backup store
 ```
 
-| Môi trường | Nơi chạy                                    | Ghi chú                                                    |
-| ---------- | ------------------------------------------- | ---------------------------------------------------------- |
-| Máy dev    | `cargo run` (http://127.0.0.1:8080/health)  | `.env` từ `.env.example`                                   |
-| Production | VPS: Caddy + Docker Compose hoặc systemd    | Migration chạy khi khởi động; sao lưu `data/` ra ngoài VPS |
+| Environment | Runs on                                    | Notes                                                  |
+| ----------- | ------------------------------------------ | ------------------------------------------------------ |
+| Dev machine | `cargo run` (http://127.0.0.1:8080/health) | `.env` from `.env.example`                             |
+| Production  | VPS: Caddy + Docker Compose or systemd     | Migrations run at startup; back up `data/` off the VPS |
 
-**Nguồn sự thật:** `docker-compose.yml`, `Dockerfile`, `deploy/__SLUG__.service`, `deploy/Caddyfile`,
+**Source of truth:** `docker-compose.yml`, `Dockerfile`, `deploy/__SLUG__.service`, `deploy/Caddyfile`,
 `docs/stack/deployment.md`.

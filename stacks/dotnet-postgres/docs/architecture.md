@@ -1,80 +1,80 @@
-# Kiến trúc kỹ thuật (stack dotnet-postgres)
+# Technical architecture (stack dotnet-postgres)
 
-> Bổ sung cho `docs/06-coding-standards.md` (kiến trúc chung: Functional Core / Imperative Shell, chia theo tính năng).
-> Tài liệu này ghi phần riêng của stack.
+> Adds to `docs/06-coding-standards.md` (general architecture: Functional Core / Imperative Shell, split by feature).
+> This document covers what is specific to the stack.
 
-## 1. Nguyên tắc
+## 1. Principles
 
-1. **Một server, một database.** Không thêm dịch vụ, hàng đợi, cache khi chưa có số đo hay yêu cầu nghiệp vụ thật.
-2. **Logic thuần ở `Core`**, dùng chung cho server và app Windows: quy tắc viết một lần, test một lần.
-3. **Cấu hình đọc một lần khi khởi động**, thiếu thì dừng ngay với lỗi rõ ràng.
-4. **Warning là lỗi.** `commands.check` xanh nghĩa là không còn warning nào.
+1. **One server, one database.** Do not add services, queues or caches without measurements or a real business need.
+2. **Pure logic lives in `Core`**, shared by the server and the Windows app: rules are written once and tested once.
+3. **Configuration is read once at startup**; if something is missing, stop immediately with a clear error.
+4. **Warnings are errors.** A green `commands.check` means there are no warnings left.
 
-## 2. Công nghệ
+## 2. Technology
 
-| Lớp         | Công nghệ                                  | Ghi chú                                                                   |
-| ----------- | ------------------------------------------ | ------------------------------------------------------------------------- |
-| Ngôn ngữ    | C# (bản mới nhất của SDK), .NET 10 (LTS)   | `global.json` ghim SDK 10.0.x                                             |
-| Web         | ASP.NET Core minimal API                   | `ProblemDetails` cho lỗi, health check                                    |
-| Database    | PostgreSQL 18                              | Chạy trong Docker Compose cùng server                                     |
-| Truy cập DB | EF Core + Npgsql                           | Migration C# trong `src/Server/Migrations/`                               |
-| App Windows | WPF (`net10.0-windows`)                    | Build được trên Linux nhờ `EnableWindowsTargeting`, chỉ chạy trên Windows |
-| Kiểm thử    | xUnit v3 trên Microsoft Testing Platform   | `WebApplicationFactory` + Testcontainers (PostgreSQL thật)                |
-| Phân tích   | Roslyn analyzers `latest-recommended`      | `.globalconfig` đặt mức của từng luật                                     |
-| Triển khai  | Docker Compose trên Ubuntu, Caddy lo HTTPS | `deployment.md`                                                           |
+| Layer       | Technology                                    | Notes                                                                        |
+| ----------- | --------------------------------------------- | ---------------------------------------------------------------------------- |
+| Language    | C# (latest version in the SDK), .NET 10 (LTS) | `global.json` pins SDK 10.0.x                                                |
+| Web         | ASP.NET Core minimal API                      | `ProblemDetails` for errors, health checks                                   |
+| Database    | PostgreSQL 18                                 | Runs in Docker Compose with the server                                       |
+| DB access   | EF Core + Npgsql                              | C# migrations in `src/Server/Migrations/`                                    |
+| Windows app | WPF (`net10.0-windows`)                       | Builds on Linux thanks to `EnableWindowsTargeting`, but runs only on Windows |
+| Testing     | xUnit v3 on Microsoft Testing Platform        | `WebApplicationFactory` + Testcontainers (real PostgreSQL)                   |
+| Analysis    | Roslyn analyzers `latest-recommended`         | `.globalconfig` sets the level of each rule                                  |
+| Deployment  | Docker Compose on Ubuntu, Caddy handles HTTPS | `deployment.md`                                                              |
 
-## 3. Cấu trúc
+## 3. Structure
 
 ```
-<ten-ma>.slnx              # solution, tên theo tên mã của dự án
-Directory.Build.props       # cấu hình chung mọi project (nullable, warning là lỗi, analyzer, audit gói)
-Directory.Packages.props    # phiên bản gói, một chỗ duy nhất
-.globalconfig               # mức của luật style/analyzer
+<slug>.slnx                 # solution, named after the project's slug
+Directory.Build.props       # settings shared by every project (nullable, warnings as errors, analyzers, package audit)
+Directory.Packages.props    # package versions, in a single place
+.globalconfig               # levels of the style/analyzer rules
 src/
-├─ Core/                    # logic thuần: không ASP.NET Core, EF Core, WPF, I/O, giờ hệ thống
-│  └─ Orders/               # một thư mục mỗi tính năng: hàm thuần, kiểu giá trị
+├─ Core/                    # pure logic: no ASP.NET Core, EF Core, WPF, I/O or system clock
+│  └─ Orders/               # one folder per feature: pure functions, value types
 ├─ Server/
-│  ├─ Program.cs            # khởi động, đăng ký dịch vụ và endpoint, không chứa logic
-│  ├─ Data/AppDbContext.cs  # DbContext duy nhất
-│  ├─ Migrations/           # do dotnet ef sinh ra
-│  └─ Features/Orders/      # endpoint, cấu hình EF, truy vấn, README.md của tính năng
-└─ Desktop/                 # app WPF: chỉ hiển thị và gọi API; quyết định nằm ở Core
+│  ├─ Program.cs            # startup, registers services and endpoints, contains no logic
+│  ├─ Data/AppDbContext.cs  # the only DbContext
+│  ├─ Migrations/           # generated by dotnet ef
+│  └─ Features/Orders/      # the feature's endpoints, EF configuration, queries, README.md
+└─ Desktop/                 # WPF app: only displays and calls the API; decisions live in Core
 tests/
-├─ Core.Tests/              # unit test cho Core
-└─ Server.Tests/            # integration test qua HTTP thật + PostgreSQL thật
+├─ Core.Tests/              # unit tests for Core
+└─ Server.Tests/            # integration tests through real HTTP + real PostgreSQL
 ```
 
-- Chiều phụ thuộc: `Server` → `Core`, `Desktop` → `Core`. `Core` không tham chiếu project nào khác.
-- Kiểu chỉ dùng trong một tính năng để `internal`. Tính năng khác chỉ gọi phần `public` (thường là hàm `Map<TenTinhNang>` và vài kiểu dữ liệu). `scripts/check-boundaries.mjs` chỉ quét JS/TS, nên với C# ranh giới dựa vào `internal` và review.
-- Thêm một API mới: kiểu và hàm thuần ở `Core/<TinhNang>/` có test → entity và cấu hình EF ở `Server/Features/<TinhNang>/` → migration → endpoint → đăng ký trong `Program.cs` → integration test.
+- Dependency direction: `Server` → `Core`, `Desktop` → `Core`. `Core` references no other project.
+- Types used only inside one feature are `internal`. Other features call only the `public` part (usually the `Map<FeatureName>` function and a few data types). `scripts/check-boundaries.mjs` scans only JS/TS, so for C# the boundaries rely on `internal` and review.
+- Adding a new API: types and pure functions in `Core/<Feature>/` with tests → entity and EF configuration in `Server/Features/<Feature>/` → migration → endpoint → register it in `Program.cs` → integration test.
 
-## 4. Khởi động và tắt
+## 4. Startup and shutdown
 
-Thứ tự trong `Program.cs`:
+Order in `Program.cs`:
 
-1. Đọc cấu hình (appsettings → biến môi trường); thiếu `ConnectionStrings:Default` thì dừng.
-2. Đăng ký `AppDbContext`, health check, `ProblemDetails`, forwarded headers (Caddy), giới hạn body 64 KB.
+1. Read configuration (appsettings → environment variables); stop if `ConnectionStrings:Default` is missing.
+2. Register `AppDbContext`, health checks, `ProblemDetails`, forwarded headers (Caddy), the 64 KB body limit.
 3. Middleware: forwarded headers → exception handler → status code pages → security headers → endpoint.
-4. `Database:MigrateOnStartup` (mặc định `true`, cho dev và test): chạy migration trước khi nhận request. Production tắt: lệnh `migrate` (`src/Server/Data/MigrateCommand.cs`) chạy trong container riêng bằng user chủ database, server dùng login giới hạn `<tên mã>_app` và chỉ kiểm schema lúc khởi động (`SchemaCheck`): thiếu migration thì dừng.
-5. `RunAsync`: Docker gửi SIGTERM thì ASP.NET Core ngừng nhận request mới, chờ request đang chạy xong (mặc định 30 giây).
+4. `Database:MigrateOnStartup` (default `true`, for dev and tests): run migrations before accepting requests. Off in production: the `migrate` command (`src/Server/Data/MigrateCommand.cs`) runs in its own container as the database owner; the server uses the limited login `<slug>_app` and only checks the schema at startup (`SchemaCheck`): it stops if a migration is missing.
+5. `RunAsync`: when Docker sends SIGTERM, ASP.NET Core stops accepting new requests and waits for running requests to finish (30 seconds by default).
 
-## 5. Cấu hình
+## 5. Configuration
 
-| Khóa (biến môi trường)                                     | Mặc định                            | Ghi chú                                                                                                                           |
-| ---------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `ConnectionStrings:Default` (`ConnectionStrings__Default`) | dev: `appsettings.Development.json` | Production: server dùng login `<tên mã>_app` với `APP_DB_PASSWORD`; chỉ container `migrate` dùng user chủ với `POSTGRES_PASSWORD` |
-| `Database:MigrateOnStartup`                                | `true`                              | Compose đặt `false` cho server: container `migrate` làm việc này                                                                  |
-| `Database:AppPassword` (`APP_DB_PASSWORD` trong `.env`)    | trống                               | Chỉ container `migrate`: mật khẩu login `<tên mã>_app`, ít nhất 32 ký tự                                                          |
-| `ASPNETCORE_HTTP_PORTS`                                    | `8080` (trong Docker)               | Cổng chỉ map ra `127.0.0.1`                                                                                                       |
-| `ForwardedHeaders:KnownProxies`                            | Compose: `172.30.250.1`             | IP được tin header `X-Forwarded-*` (gateway của mạng Compose, tức Caddy); trống thì chỉ loopback                                  |
-| `ASPNETCORE_ENVIRONMENT`                                   | `Production`                        | `Development` ở máy dev (`dotnet run` tự đặt)                                                                                     |
-| `Logging:LogLevel:Default`                                 | `Information`                       | Không để `Debug` ở production                                                                                                     |
+| Key (environment variable)                                 | Default                             | Notes                                                                                                                                                |
+| ---------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ConnectionStrings:Default` (`ConnectionStrings__Default`) | dev: `appsettings.Development.json` | Production: the server uses the login `<slug>_app` with `APP_DB_PASSWORD`; only the `migrate` container uses the owner user with `POSTGRES_PASSWORD` |
+| `Database:MigrateOnStartup`                                | `true`                              | Compose sets `false` for the server: the `migrate` container does this                                                                               |
+| `Database:AppPassword` (`APP_DB_PASSWORD` in `.env`)       | empty                               | `migrate` container only: password of the login `<slug>_app`, at least 32 characters                                                                 |
+| `ASPNETCORE_HTTP_PORTS`                                    | `8080` (in Docker)                  | The port is mapped only to `127.0.0.1`                                                                                                               |
+| `ForwardedHeaders:KnownProxies`                            | Compose: `172.30.250.1`             | IPs whose `X-Forwarded-*` headers are trusted (the gateway of the Compose network, that is, Caddy); when empty, only loopback                        |
+| `ASPNETCORE_ENVIRONMENT`                                   | `Production`                        | `Development` on a dev machine (`dotnet run` sets it)                                                                                                |
+| `Logging:LogLevel:Default`                                 | `Information`                       | Do not leave it at `Debug` in production                                                                                                             |
 
-- Cấu hình mới: một lớp options có kiểu (`builder.Services.AddOptions<T>().BindConfiguration("...").ValidateOnStart()`), thêm vào `.env.example` cùng PR. Không đọc `IConfiguration` rải rác trong endpoint.
+- New configuration: a typed options class (`builder.Services.AddOptions<T>().BindConfiguration("...").ValidateOnStart()`), added to `.env.example` in the same PR. Do not read `IConfiguration` here and there in endpoints.
 
 ## 6. Health check
 
-| Đường dẫn       | Kiểm gì                | Dùng cho                                     |
-| --------------- | ---------------------- | -------------------------------------------- |
-| `/health`       | Tiến trình còn trả lời | `HEALTHCHECK` của Docker, theo dõi từ ngoài  |
-| `/health/ready` | Database trả lời được  | Kiểm sau deploy, cảnh báo khi DB mất kết nối |
+| Path            | What it checks            | Used for                                                   |
+| --------------- | ------------------------- | ---------------------------------------------------------- |
+| `/health`       | The process still answers | Docker's `HEALTHCHECK`, external monitoring                |
+| `/health/ready` | The database answers      | Check after a deploy, alert when the DB connection is lost |

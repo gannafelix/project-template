@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Hướng dẫn đóng góp
-    url: https://github.com/gs4lthung/project-template/blob/main/.github/CONTRIBUTING.md
-    about: Quy trình duyệt issue và mở PR cho template.
+  - name: Contribution guide
+    url: https://github.com/gannafelix/project-template/blob/main/.github/CONTRIBUTING.md
+    about: How issues are approved and how to open a PR for the template.

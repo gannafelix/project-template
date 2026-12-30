@@ -1,18 +1,18 @@
-# Báo lỗ hổng bảo mật
+# Report a security vulnerability
 
-**Đừng mở issue công khai** cho lỗ hổng bảo mật: issue ai cũng đọc được.
+**Do not open a public issue** for a security vulnerability: anyone can read issues.
 
-Báo kín qua tab **Security → Report a vulnerability** của repo
-(https://github.com/gs4lthung/project-template/security/advisories/new). Chỉ chủ repo đọc được.
+Report it privately under the repo's **Security → Report a vulnerability** tab
+(https://github.com/gannafelix/project-template/security/advisories/new). Only the repo owner can read it.
 
-Nên ghi:
+Please include:
 
-- Phần bị ảnh hưởng (init, update, hook, script, CI, stack nào).
-- Cách tái hiện và tác động (lộ secret, chạy lệnh tùy ý, vượt hook bảo vệ nhánh…).
-- Phiên bản template (`version` trong `.template.json` hoặc commit).
+- The affected part (init, update, hook, script, CI, which stack).
+- How to reproduce it and the impact (leaked secret, arbitrary command execution, bypassed branch protection hook…).
+- The template version (`version` in `.template.json`, or the commit).
 
-Template do một người duy trì, không cam kết thời hạn cố định: chủ repo cố gắng phản hồi trong 14 ngày. Lỗ hổng
-được vá xong mới công bố.
+One person maintains the template, with no fixed response time: the repo owner tries to reply within 14 days.
+Vulnerabilities are disclosed only after they are fixed.
 
-Phạm vi: chính template (lõi, stack, init/update). Lỗi trong dự án bạn dựng từ template mà không do template gây ra
-thì báo cho chủ dự án đó.
+Scope: the template itself (core, stacks, init/update). For a bug in a project you created from the template that the
+template did not cause, report it to that project's owner.

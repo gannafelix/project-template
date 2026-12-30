@@ -1,21 +1,21 @@
-# Kiểm thử của stack
+# Testing in this stack
 
-> Quy chuẩn chung (thiết kế ca, tầng test, ca bảo mật): `docs/12-testing-standards.md`. File này chỉ ghi công cụ, chỗ đặt
-> file và lệnh chạy của stack. Skill `test-design` đọc file này trước khi viết test.
+> General standards (case design, test levels, security cases): `docs/12-testing-standards.md`. This file only covers the
+> stack's tools, file locations and run commands. The `test-design` skill reads this file before writing tests.
 
-| Loại                         | Đặt ở                                                                                      | Công cụ, lệnh                                                                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Unit (logic thuần)           | `tests/Core.Tests/<TinhNang>/`                                                             | xUnit v3; `dotnet test --project tests/Core.Tests` (nhanh, không cần Docker)                                                                     |
-| Integration (HTTP + DB thật) | `tests/Server.Tests/<TinhNang>/`                                                           | `WebApplicationFactory<Program>` + Testcontainers PostgreSQL (`PostgresFixture`): mỗi test gọi `postgres.CreateApp()` để có database trống riêng |
-| Smoke                        | `tests/Server.Tests/HealthTests.cs`; sau deploy: `curl -fsS https://<domain>/health/ready` | `dotnet test --project tests/Server.Tests --filter-method "*Health*"`                                                                            |
-| Sanity (lọc nhanh)           |                                                                                            | `dotnet test --project <project> --filter-method "*<một phần tên>*"`                                                                             |
-| Thuộc tính (property)        | Cạnh unit test của module thuần                                                            | FsCheck (`FsCheck.Xunit.v3`, thêm khi có logic nghiệp vụ đầu tiên)                                                                               |
-| Mutation                     | `tests/Core.Tests/stryker-config.json`                                                     | Stryker.NET; `cd tests/Core.Tests && dotnet stryker` (runner `mtp`). CI chạy hằng tuần (`.github/workflows/mutation.yml`)                        |
-| Tải                          | Ngoài repo test, ghi kết quả vào PR hoặc `docs/`                                           | k6 hoặc `bombardier` vào bản `dotnet run -c Release`, không vào production                                                                       |
+| Type                         | Location                                                                                       | Tools, commands                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unit (pure logic)            | `tests/Core.Tests/<Feature>/`                                                                  | xUnit v3; `dotnet test --project tests/Core.Tests` (fast, no Docker needed)                                                                            |
+| Integration (real HTTP + DB) | `tests/Server.Tests/<Feature>/`                                                                | `WebApplicationFactory<Program>` + Testcontainers PostgreSQL (`PostgresFixture`): each test calls `postgres.CreateApp()` to get its own empty database |
+| Smoke                        | `tests/Server.Tests/HealthTests.cs`; after a deploy: `curl -fsS https://<domain>/health/ready` | `dotnet test --project tests/Server.Tests --filter-method "*Health*"`                                                                                  |
+| Sanity (quick filter)        |                                                                                                | `dotnet test --project <project> --filter-method "*<part of the name>*"`                                                                               |
+| Property                     | Next to the pure module's unit tests                                                           | FsCheck (`FsCheck.Xunit.v3`, add it with the first business logic)                                                                                     |
+| Mutation                     | `tests/Core.Tests/stryker-config.json`                                                         | Stryker.NET; `cd tests/Core.Tests && dotnet stryker` (runner `mtp`). CI runs it weekly (`.github/workflows/mutation.yml`)                              |
+| Load                         | Outside the test repo, record the results in the PR or `docs/`                                 | k6 or `bombardier` against a `dotnet run -c Release` build, not production                                                                             |
 
-- **Cần Docker đang chạy** cho `tests/Server.Tests` (và vì thế cho `commands.check`). Hook Stop chỉ chạy `Core.Tests` nên không cần Docker.
-- Test kiểm một quy tắc nghiệp vụ ghi mã BR vào `DisplayName` để `scripts/check-docs.mjs` thấy: `[Fact(DisplayName = "BR-012: đơn từ 2 triệu giảm 10%")]`.
-- Ca bảo mật là integration test: mỗi endpoint có ca thiếu/sai xác thực, sai vai trò, truy cập id của người khác, body sai kiểu, body quá 64 KB; lỗi phải là `application/problem+json` đúng mã, không lộ chi tiết.
-- Code thuần nhận giờ hiện tại làm tham số (`DateTimeOffset now` hoặc `TimeProvider`; test dùng `FakeTimeProvider`). Test không phụ thuộc giờ thật hay thứ tự chạy (xUnit chạy các lớp test song song).
-- Hủy test đang chạy: truyền `TestContext.Current.CancellationToken` vào mọi lệnh async (analyzer xUnit1051 nhắc).
-- **Lặp nhanh khi đang sửa** (chỉ chạy `commands.check` một lần ở cuối): `dotnet watch test --project tests/Core.Tests`.
+- **Docker must be running** for `tests/Server.Tests` (and therefore for `commands.check`). The Stop hook runs only `Core.Tests`, so it does not need Docker.
+- A test that checks a business rule puts the BR code in `DisplayName` so `scripts/check-docs.mjs` sees it: `[Fact(DisplayName = "BR-012: orders from 2 million get 10% off")]`.
+- Security cases are integration tests: every endpoint has cases for missing/wrong authentication, wrong role, access to another person's id, wrong body type, body over 64 KB; errors must be `application/problem+json` with the right status code and reveal no details.
+- Pure code takes the current time as a parameter (`DateTimeOffset now` or `TimeProvider`; tests use `FakeTimeProvider`). Tests do not depend on real time or run order (xUnit runs test classes in parallel).
+- Cancelling running tests: pass `TestContext.Current.CancellationToken` to every async call (analyzer xUnit1051 reminds you).
+- **Fast loop while editing** (run `commands.check` only once, at the end): `dotnet watch test --project tests/Core.Tests`.

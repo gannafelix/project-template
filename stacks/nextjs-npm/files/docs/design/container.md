@@ -1,22 +1,22 @@
 # C4 Container: {{PROJECT_NAME}}
 
-> Theo khung của stack nextjs-npm. Có API backend thật, CMS hay dịch vụ ngoài (form, analytics) thì thêm khối và cập
-> nhật tình trạng trong [README](./README.md).
+> From the skeleton of the nextjs-npm stack. If there is a real backend API, a CMS or an external service (forms,
+> analytics), add a block and update the status in the [README](./README.md).
 
 ```mermaid
 flowchart LR
-  user["Người dùng<br/><i>Trình duyệt</i>"]
+  user["User<br/><i>Browser</i>"]
 
-  subgraph app["Ứng dụng Next.js"]
-    next["Next.js app<br/><i>App Router, Node server hoặc xuất tĩnh</i><br/>Trang, metadata, route handler"]
-    content["content/<br/><i>Dữ liệu trang + chữ hiển thị (TypeScript)</i>"]
+  subgraph app["Next.js application"]
+    next["Next.js app<br/><i>App Router, Node server or static export</i><br/>Pages, metadata, route handlers"]
+    content["content/<br/><i>Page data + user-facing text (TypeScript)</i>"]
   end
 
-  api["API backend<br/><i>Hệ thống riêng, nếu có</i>"]
+  api["Backend API<br/><i>Separate system, if any</i>"]
 
   user -->|"HTTPS"| next
-  next -->|"import lúc build/render"| content
-  next -.->|"fetch ở server (Zod kiểm dữ liệu trả về)"| api
+  next -->|"import at build/render"| content
+  next -.->|"fetch on the server (Zod validates returned data)"| api
 
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef internal fill:#1168bd,stroke:#0b4884,color:#fff
@@ -26,10 +26,10 @@ flowchart LR
   class api external
 ```
 
-| Khối        | Công nghệ                 | Trách nhiệm                                                               |
-| ----------- | ------------------------- | ------------------------------------------------------------------------- |
-| Next.js app | Next.js, React, Tailwind  | Render trang ở server (prerender khi được), SEO, header bảo mật           |
-| `content/`  | File TypeScript có kiểu   | Nguồn nội dung hôm nay; đổi sang CMS/API mà không sửa component           |
-| API backend | Tùy dự án                 | Đường nét đứt: chưa có trong khung. Xóa nếu không dùng                     |
+| Block       | Technology               | Responsibility                                                               |
+| ----------- | ------------------------ | ---------------------------------------------------------------------------- |
+| Next.js app | Next.js, React, Tailwind | Renders pages on the server (prerender when possible), SEO, security headers |
+| `content/`  | Typed TypeScript files   | Today's content source; switch to a CMS/API without changing components      |
+| Backend API | Depends on the project   | Dashed line: not in the skeleton yet. Delete if unused                       |
 
-**Nguồn sự thật:** `next.config.ts`, `content/`, `lib/` (hàm gọi API), `.env.example`, `docs/stack/architecture.md`.
+**Source of truth:** `next.config.ts`, `content/`, `lib/` (functions that call the API), `.env.example`, `docs/stack/architecture.md`.

@@ -1,13 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-// Kiểm tự động khả năng tiếp cận trên bản build (docs/12 mục 7). Thêm trang chính mới vào PAGES.
+// Automated accessibility check on the build (docs/12 section 7). Add new main pages to PAGES.
 const PAGES = ["/"];
-/** Mức axe chặn test. Mức thấp hơn (minor, moderate) xem trong báo cáo, sửa khi rà soát. */
+/** Axe levels that fail the test. Lower levels (minor, moderate): see the report, fix them during review. */
 const BLOCKING_IMPACTS = new Set(["serious", "critical"]);
 
 for (const pagePath of PAGES) {
-  test(`trang ${pagePath} không có lỗi khả năng tiếp cận nghiêm trọng`, async ({ page }) => {
+  test(`page ${pagePath} has no serious accessibility errors`, async ({ page }) => {
     await page.goto(pagePath);
     const { violations } = await new AxeBuilder({ page }).analyze();
     const blocking = violations.filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""));

@@ -1,16 +1,16 @@
-// Quy chuẩn được chặn tự động (docs/stack/typescript-standards.md, docs/stack/frontend-standards.md).
-// Thêm quy tắc mới thì ghi lý do bằng comment; không tắt quy tắc để cho qua (AGENTS.md).
+// Standards enforced automatically (docs/stack/typescript-standards.md, docs/stack/frontend-standards.md).
+// When adding a rule, write the reason in a comment; do not disable rules to get past them (AGENTS.md).
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 import tseslint from "typescript-eslint";
 
-/** Chặn chèn HTML thô: một chỗ quên escape là XSS (docs/stack/security.md). Chỉ JSON_LD_COMPONENT được miễn. */
+/** Blocks raw HTML: one missed escape is an XSS (docs/stack/security.md). Only JSON_LD_COMPONENT is exempt. */
 const JSON_LD_COMPONENT = "components/ui/JsonLd.tsx";
 const NO_DANGEROUS_HTML = {
   selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-  message: "Không dùng dangerouslySetInnerHTML. Cần JSON-LD thì dùng <JsonLd> (components/ui/JsonLd.tsx).",
+  message: "Do not use dangerouslySetInnerHTML. For JSON-LD, use <JsonLd> (components/ui/JsonLd.tsx).",
 };
 
 export default defineConfig([
@@ -37,7 +37,7 @@ export default defineConfig([
     },
   },
   {
-    // Phân tầng: components/ui → components/<khu> → app. Tầng dưới không import tầng trên.
+    // Layers: components/ui → components/<area> → app. A lower layer does not import a higher one.
     files: ["components/ui/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
@@ -46,7 +46,7 @@ export default defineConfig([
           patterns: [
             {
               group: ["@/app/*", "@/components/*", "!@/components/ui"],
-              message: "components/ui chỉ import lẫn nhau, lib/, types/, content/.",
+              message: "components/ui may only import from itself, lib/, types/, content/.",
             },
           ],
         },
@@ -56,22 +56,22 @@ export default defineConfig([
   {
     files: ["components/**/*.{ts,tsx}", "content/**/*.ts", "types/**/*.ts"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [{ group: ["@/app/*"], message: "Chỉ app/ được import app/." }] }],
+      "no-restricted-imports": ["error", { patterns: [{ group: ["@/app/*"], message: "Only app/ may import app/." }] }],
     },
   },
   {
-    // Logic thuần ở lib/ không phụ thuộc giao diện. Hook React (lib/use-*.ts) thì được.
+    // Pure logic in lib/ does not depend on the UI. React hooks (lib/use-*.ts) may.
     files: ["lib/**/*.ts"],
     ignores: ["lib/use-*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [{ group: ["@/app/*", "@/components/*"], message: "lib/ không import app/ hay components/." }] },
+        { patterns: [{ group: ["@/app/*", "@/components/*"], message: "lib/ must not import app/ or components/." }] },
       ],
     },
   },
   {
-    // Chỗ duy nhất được chèn HTML thô: JSON-LD đã escape "<" (docs/stack/security.md).
+    // The only place allowed to insert raw HTML: JSON-LD with "<" escaped (docs/stack/security.md).
     files: [JSON_LD_COMPONENT],
     rules: { "no-restricted-syntax": "off" },
   },
@@ -84,11 +84,11 @@ export default defineConfig([
     ...tseslint.configs.disableTypeChecked,
   },
   {
-    // Công cụ dòng lệnh (git-flow, hook): in ra terminal là việc chính của chúng.
+    // Command-line tools (git-flow, hooks): printing to the terminal is their main job.
     files: ["scripts/**/*.mjs"],
     rules: { "no-console": "off" },
   },
-  // Cuối cùng: tắt các quy tắc định dạng trùng với Prettier.
+  // Last: turn off formatting rules that overlap with Prettier.
   prettier,
   globalIgnores([
     ".next/**",

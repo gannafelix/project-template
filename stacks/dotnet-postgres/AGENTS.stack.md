@@ -1,18 +1,18 @@
 <!-- DOCS -->
 
-| Cấu trúc project, Program.cs, cấu hình, luồng request | `docs/stack/architecture.md` |
-| Viết C# | `docs/stack/csharp-standards.md` |
-| Đụng tới database (EF Core, migration, PostgreSQL) | `docs/stack/database-standards.md` |
-| Triển khai: Docker Compose, Caddy, Ubuntu, sao lưu | `docs/stack/deployment.md` |
-| Header, secret, đăng nhập, log | `docs/stack/security.md` |
+| Project structure, Program.cs, configuration, request flow | `docs/stack/architecture.md` |
+| Writing C# | `docs/stack/csharp-standards.md` |
+| Touching the database (EF Core, migrations, PostgreSQL) | `docs/stack/database-standards.md` |
+| Deployment: Docker Compose, Caddy, Ubuntu, backups | `docs/stack/deployment.md` |
+| Headers, secrets, login, logs | `docs/stack/security.md` |
 <!-- RULES -->
 
-C# .NET 10: ASP.NET Core (minimal API) + EF Core + PostgreSQL, app Windows WPF, xUnit v3 + Testcontainers. Server chạy trong Docker Compose sau Caddy trên Ubuntu.
+C# .NET 10: ASP.NET Core (minimal API) + EF Core + PostgreSQL, WPF Windows app, xUnit v3 + Testcontainers. The server runs in Docker Compose behind Caddy on Ubuntu.
 
-- Chiều phụ thuộc: `Server` → `Core`, `Desktop` → `Core`. `Core` là logic thuần: không tham chiếu ASP.NET Core, EF Core, WPF, không đọc giờ hệ thống (nhận `DateTimeOffset now` hoặc `TimeProvider`). Quy tắc dùng chung cho server và app Windows đặt ở `Core`, viết một lần.
-- Tính năng đặt ở `src/Server/Features/<TenTinhNang>/` (endpoint, cấu hình EF, `README.md`), logic thuần của nó ở `src/Core/<TenTinhNang>/`. Kiểu chỉ dùng trong tính năng để `internal`.
-- Warning là lỗi build (`TreatWarningsAsErrors`). Không `#pragma warning disable`, không `[SuppressMessage]`, không thêm mã vào `<NoWarn>` để cho qua; buộc phải dùng thì ghi lý do ngay cạnh.
-- Mọi thay đổi schema là migration mới: `dotnet ef migrations add <Ten> --project src/Server`. Không sửa migration đã có trong `staging`.
-- Test server cần Docker đang chạy (Testcontainers dựng PostgreSQL thật). Chỉ sửa `Core`: `dotnet test --project tests/Core.Tests` cho nhanh.
-- Secret chỉ qua biến môi trường (`.env` trên máy chủ) hoặc `dotnet user-secrets` ở máy dev. `appsettings*.json` không chứa secret thật.
-- Quy tắc chi tiết khi viết C#, endpoint, database nằm ở `.claude/rules/` (Claude tự nạp khi đụng file khớp) và `docs/stack/`.
+- Dependency direction: `Server` → `Core`, `Desktop` → `Core`. `Core` is pure logic: no references to ASP.NET Core, EF Core or WPF, no reading the system clock (take `DateTimeOffset now` or `TimeProvider`). Rules shared by the server and the Windows app live in `Core`, written once.
+- Features live in `src/Server/Features/<FeatureName>/` (endpoints, EF configuration, `README.md`), their pure logic in `src/Core/<FeatureName>/`. Types used only inside the feature are `internal`.
+- Warnings are build errors (`TreatWarningsAsErrors`). No `#pragma warning disable`, no `[SuppressMessage]`, no adding codes to `<NoWarn>` to get past them; if one is unavoidable, write the reason right next to it.
+- Every schema change is a new migration: `dotnet ef migrations add <Name> --project src/Server`. Do not edit a migration already in `staging`.
+- Server tests need Docker running (Testcontainers starts a real PostgreSQL). When only `Core` changed: `dotnet test --project tests/Core.Tests` is faster.
+- Secrets only through environment variables (`.env` on the server) or `dotnet user-secrets` on a dev machine. `appsettings*.json` holds no real secrets.
+- Detailed rules for writing C#, endpoints and database code are in `.claude/rules/` (Claude loads them automatically when it touches a matching file) and `docs/stack/`.

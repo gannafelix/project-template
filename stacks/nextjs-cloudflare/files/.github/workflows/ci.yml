@@ -5,11 +5,12 @@ on:
   push:
     branches: [main, staging]
 
-# Quyền tối thiểu cho GITHUB_TOKEN: CI chỉ cần đọc code. Job nào cần thêm quyền thì khai báo riêng.
+# Minimum permissions for GITHUB_TOKEN: CI only needs to read code. A job that needs more declares it separately.
 permissions:
   contents: read
 
-# Action ghim theo SHA của commit (thẻ phiên bản có thể bị dời sang code khác); Dependabot tự cập nhật SHA và chú thích.
+# Actions are pinned by commit SHA (a version tag can be moved to different code); Dependabot updates the SHA and the
+# comment automatically.
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -35,17 +36,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
-      # Sinh kiểu env của Worker (file gitignore) TRƯỚC lint: thiếu nó ESLint báo "type that cannot be resolved".
+      # Generate the Worker env types (gitignored file) BEFORE lint: without them ESLint reports
+      # "type that cannot be resolved".
       - run: pnpm typegen
       - run: pnpm lint
       - run: pnpm typecheck
-      - name: Migration chạy được trên DB sạch
+      - name: Migrations run on a clean DB
         run: pnpm db:migrate
       - run: pnpm test
       - run: pnpm build
 
   e2e:
-    # Playwright trên Chrome có sẵn của runner, chạy trên bản build (đúng mã sẽ deploy).
+    # Playwright on the runner's preinstalled Chrome, against the build (exactly the code that will be deployed).
     runs-on: ubuntu-latest
     needs: check
     steps:

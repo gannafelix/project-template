@@ -5,16 +5,16 @@ paths:
   - "styles/**"
 ---
 
-# Khi sửa giao diện
+# When changing UI
 
-Chi tiết: `docs/stack/frontend-standards.md`, `docs/stack/seo-standards.md`, `docs/stack/performance-standards.md`.
+Details: `docs/stack/frontend-standards.md`, `docs/stack/seo-standards.md`, `docs/stack/performance-standards.md`.
 
-- Server Component là mặc định. `"use client"` chỉ đặt ở lá, khi cần state, sự kiện hoặc API trình duyệt.
-- Chữ hiển thị nằm trong `content/`, không viết thẳng trong JSX, `alt`, `aria-label`, `placeholder`. File client chỉ import đúng nhóm chữ mình dùng.
-- Ảnh qua `next/image` (có `sizes`, ảnh LCP tải ưu tiên). Host ảnh ngoài khai báo trong `images.remotePatterns`.
-- Chuyển động tôn trọng `prefers-reduced-motion`: chỉ `transform` và `opacity`. Thư viện chuyển động chạy ở client lá, dọn sạch khi unmount.
-- Chỉ dùng token màu của bộ nhận diện, không mã hex hay màu mặc định của Tailwind.
-- Giao diện phụ thuộc giờ (đang mở cửa, ngày hôm nay) render sau khi mount, để HTML prerender khớp lần render đầu.
-- Mọi màn hình có đủ trạng thái: đang tải, trống, lỗi, có dữ liệu.
-- Trang công khai có `title`, `description`, `canonical`, đúng một `h1` qua `generateMetadata`. URL tuyệt đối dựng từ một hằng `SITE_URL` (đọc `NEXT_PUBLIC_SITE_URL`). JSON-LD qua một component duy nhất có escape `<`.
-- Component không unit test với DOM giả: giao diện và các trạng thái kiểm bằng Playwright; logic tách ra `lib/` rồi unit test.
+- Server Component is the default. Put `"use client"` only on leaves, when state, events or browser APIs are needed.
+- User-facing text lives in `content/`, not written directly in JSX, `alt`, `aria-label`, `placeholder`. Client files import only the text group they use.
+- Images go through `next/image` (with `sizes`, the LCP image loads with priority). Declare external image hosts in `images.remotePatterns`.
+- Motion respects `prefers-reduced-motion`: only `transform` and `opacity`. Motion libraries run in client leaves and clean up fully on unmount.
+- Use only the color tokens of the brand identity, no hex codes or Tailwind default colors.
+- UI that depends on time (open now, today's date) renders after mount, so the prerendered HTML matches the first render.
+- Every screen has all states: loading, empty, error, with data.
+- Public pages have `title`, `description`, `canonical` and exactly one `h1` through `generateMetadata`. Absolute URLs are built from one `SITE_URL` constant (reads `NEXT_PUBLIC_SITE_URL`). JSON-LD goes through a single component that escapes `<`.
+- Do not unit test components with a fake DOM: check UI and its states with Playwright; extract logic into `lib/` and unit test it.

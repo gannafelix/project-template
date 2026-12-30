@@ -1,5 +1,6 @@
-// Schema Drizzle: mọi thay đổi đi qua migration (pnpm db:generate, đọc file SQL, rồi pnpm db:migrate).
-// Bảng ví dụ để thấy quy ước: id uuid, thời điểm có múi giờ, tiền là integer, trạng thái là union literal. Xóa khi có bảng thật.
+// Drizzle schema: every change goes through a migration (pnpm db:generate, read the SQL file, then pnpm db:migrate).
+// Example table to show the conventions: uuid id, timestamps with time zone, money as integer, status as a union
+// literal. Delete once there are real tables.
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
@@ -12,7 +13,7 @@ export const items = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     title: text().notNull(),
     status: text().$type<ItemStatus>().notNull().default("draft"),
-    /** Giá theo đồng, số nguyên. */
+    /** Price in VND, integer. */
     price: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

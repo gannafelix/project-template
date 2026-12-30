@@ -1,38 +1,38 @@
-# Bảo mật (stack dotnet-postgres)
+# Security (stack dotnet-postgres)
 
-> Nguyên tắc chung: `docs/13-security-standards.md`. File này ghi cách làm trên ASP.NET Core.
+> General principles: `docs/13-security-standards.md`. This file covers how to do it on ASP.NET Core.
 
-## 1. Đăng nhập và phân quyền
+## 1. Login and authorization
 
-- Chưa có endpoint cần đăng nhập trong khung. Khi thêm: dùng thư viện chính chủ (`Microsoft.Identity.Web` cho tài khoản Microsoft/Entra ID, hoặc ASP.NET Core Identity), không tự viết.
-- Mặc định từ chối: `builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(...RequireAuthenticatedUser())`; endpoint công khai (health) ghi rõ `.AllowAnonymous()`.
-- Quyền theo vai trò dùng policy có tên (`.RequireAuthorization("Manager")`), không kiểm chuỗi vai trò rải rác trong endpoint.
-- Kiểm quyền theo dữ liệu (bản ghi này có thuộc người này không) nằm trong endpoint, trước khi đọc chi tiết.
+- The skeleton has no endpoint that needs login yet. When adding one: use an official library (`Microsoft.Identity.Web` for Microsoft/Entra ID accounts, or ASP.NET Core Identity), do not write your own.
+- Deny by default: `builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(...RequireAuthenticatedUser())`; public endpoints (health) explicitly say `.AllowAnonymous()`.
+- Role-based permissions use named policies (`.RequireAuthorization("Manager")`); do not check role strings here and there in endpoints.
+- Data-based permission checks (does this record belong to this person) go in the endpoint, before reading the details.
 
-## 2. Input và lỗi
+## 2. Input and errors
 
-- Body tối đa 64 KB (`MaxRequestBodySize` trong `Program.cs`); endpoint upload cần hơn thì đặt riêng cho endpoint đó.
-- Bind vào record có kiểu, validate ở biên, trả `Results.ValidationProblem`.
-- Lỗi 500 qua `UseExceptionHandler` + `ProblemDetails`: không trả stack trace hay thông báo của exception cho client.
+- Body at most 64 KB (`MaxRequestBodySize` in `Program.cs`); if an upload endpoint needs more, set it for that endpoint only.
+- Bind to typed records, validate at the edge, return `Results.ValidationProblem`.
+- 500 errors go through `UseExceptionHandler` + `ProblemDetails`: never return a stack trace or exception message to the client.
 
-## 3. Header
+## 3. Headers
 
-- Server đặt `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` (`SecurityHeaders.cs`). HSTS đặt ở Caddy.
-- Sau Caddy: `UseForwardedHeaders` để server biết IP và scheme thật. Chỉ tin header từ gateway của mạng Compose (`ForwardedHeaders__KnownProxies`, `docker-compose.yml` cố định subnet `172.30.250.0/24`, gateway `.1`): request của Caddy qua cổng `127.0.0.1:8080` đi vào container từ địa chỉ đó. Container khác (`db`) có địa chỉ khác nên không giả được IP hay `https`. Không đặt biến này (máy dev, test) thì chỉ tin loopback. Đổi subnet thì đổi cả gateway và biến (`ForwardedHeadersSetup.cs`, `ForwardedHeadersTests.cs`).
-- Có giao diện web: thêm `Content-Security-Policy` phù hợp, chống CSRF (antiforgery) cho form dùng cookie.
+- The server sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` (`SecurityHeaders.cs`). HSTS is set in Caddy.
+- Behind Caddy: `UseForwardedHeaders` lets the server know the real IP and scheme. Trust headers only from the gateway of the Compose network (`ForwardedHeaders__KnownProxies`, `docker-compose.yml` fixes the subnet `172.30.250.0/24`, gateway `.1`): Caddy's requests through port `127.0.0.1:8080` enter the container from that address. Other containers (`db`) have other addresses, so they cannot fake the IP or `https`. When this variable is not set (dev machine, tests), only loopback is trusted. When changing the subnet, change both the gateway and the variable (`ForwardedHeadersSetup.cs`, `ForwardedHeadersTests.cs`).
+- With a web UI: add a suitable `Content-Security-Policy`, and CSRF protection (antiforgery) for forms that use cookies.
 
-## 4. Secret
+## 4. Secrets
 
-- Không secret trong `appsettings*.json`, code hay image. Production: `.env` (quyền 600) qua `env_file`. Máy dev: `dotnet user-secrets` (project Server đã có `UserSecretsId`).
-- Mật khẩu PostgreSQL trong `appsettings.Development.json` chỉ dùng cho container dev trên `127.0.0.1`, không phải secret.
-- Khóa API của dịch vụ ngoài (Microsoft Graph, nhà cung cấp khác): biến môi trường, đọc qua lớp options, không ghi vào log.
+- No secrets in `appsettings*.json`, code or images. Production: `.env` (permissions 600) through `env_file`. Dev machine: `dotnet user-secrets` (the Server project already has a `UserSecretsId`).
+- The PostgreSQL password in `appsettings.Development.json` is only for the dev container on `127.0.0.1`; it is not a secret.
+- API keys of external services (Microsoft Graph, other providers): environment variables, read through an options class, never written to the log.
 
-## 5. Log
+## 5. Logs
 
-- Không log mật khẩu, token, nội dung email, dữ liệu cá nhân. Log id, không log cả đối tượng.
-- `Microsoft.EntityFrameworkCore.Database.Command` để mức `Warning` ở production (mặc định trong `appsettings.json`) để không lộ tham số truy vấn; không bật `EnableSensitiveDataLogging` ngoài máy dev.
+- Do not log passwords, tokens, email content or personal data. Log the id, not the whole object.
+- Keep `Microsoft.EntityFrameworkCore.Database.Command` at `Warning` in production (the default in `appsettings.json`) so query parameters are not exposed; do not turn on `EnableSensitiveDataLogging` outside a dev machine.
 
-## 6. Phụ thuộc
+## 6. Dependencies
 
-- `NuGetAudit` (trong `Directory.Build.props`) làm `dotnet restore` đỏ khi có gói, kể cả gói gián tiếp, có lỗ hổng từ mức moderate.
-- `.github/workflows/audit.yml` kiểm lại hằng tuần dù code không đổi. Dependabot mở PR nâng gói vào `staging`.
+- `NuGetAudit` (in `Directory.Build.props`) turns `dotnet restore` red when a package, including a transitive one, has a vulnerability of moderate or higher.
+- `.github/workflows/audit.yml` checks again every week even when the code does not change. Dependabot opens package update PRs into `staging`.

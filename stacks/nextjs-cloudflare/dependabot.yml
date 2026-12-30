@@ -1,4 +1,4 @@
-# Dependabot dùng hệ "npm" cho dự án pnpm (đọc pnpm-lock.yaml); quét mọi workspace.
+# Dependabot uses the "npm" ecosystem for pnpm projects (reads pnpm-lock.yaml); scans every workspace.
 - package-ecosystem: npm
   directories: ["/", "/apps/*", "/packages/*"]
   target-branch: staging
@@ -12,8 +12,9 @@
   groups:
     minor-and-patch:
       update-types: ["minor", "patch"]
-    # Bản major hoặc pre-release (rc) của cùng một gói ở nhiều thư mục: gom vào một PR. Tách từng thư mục thì mỗi PR
-    # chỉ sửa lockfile cho một package.json, pnpm báo ERR_PNPM_OUTDATED_LOCKFILE (docs/stack/known-issues.md).
+    # Major or pre-release (rc) versions of one package in several folders: group into one PR. When split by folder,
+    # each PR fixes the lockfile for only one package.json and pnpm reports ERR_PNPM_OUTDATED_LOCKFILE
+    # (docs/stack/known-issues.md).
     same-package:
       patterns: ["*"]
       group-by: dependency-name

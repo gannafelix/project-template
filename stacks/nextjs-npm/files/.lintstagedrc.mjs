@@ -1,8 +1,8 @@
-// Chạy Prettier và ESLint trên file đã stage trước mỗi commit (hook .githooks/pre-commit gọi `npx lint-staged`).
+// Runs Prettier and ESLint on staged files before each commit (the .githooks/pre-commit hook calls `npx lint-staged`).
 //
-// Dạng hàm, không dùng JSON: commit nhiều file (format toàn bộ, đổi tên hàng loạt) thì danh sách đường dẫn tuyệt đối
-// vượt giới hạn dòng lệnh của Windows (~8191 ký tự) và lint-staged báo "The command line is too long" (docs/stack/known-issues.md).
-// Quá MAX_FILES thì chạy trên cả thư mục: chậm hơn chút nhưng không bao giờ vỡ.
+// Function form, not JSON: when committing many files (formatting everything, bulk renames), the list of absolute paths
+// exceeds the Windows command line limit (~8191 characters) and lint-staged reports "The command line is too long"
+// (docs/stack/known-issues.md). Above MAX_FILES it runs on the whole folder: a bit slower but it never breaks.
 const MAX_FILES = 40;
 
 const quote = (files) => files.map((file) => JSON.stringify(file)).join(" ");

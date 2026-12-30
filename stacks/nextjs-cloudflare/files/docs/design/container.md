@@ -1,23 +1,23 @@
 # C4 Container: {{PROJECT_NAME}}
 
-> Theo khung của stack nextjs-cloudflare. Thêm app (`apps/admin`…), hàng đợi, bộ nhớ (R2, KV) hay dịch vụ ngoài thì
-> thêm khối và cập nhật tình trạng trong [README](./README.md).
+> Follows the skeleton of the nextjs-cloudflare stack. When adding an app (`apps/admin`…), a queue, storage (R2, KV) or
+> an external service, add a block and update the status in the [README](./README.md).
 
 ```mermaid
 flowchart LR
-  user["Người dùng<br/><i>Trình duyệt</i>"]
+  user["User<br/><i>Browser</i>"]
 
   subgraph cf["Cloudflare"]
-    web["apps/web<br/><i>Worker: Next.js qua vinext</i><br/>Trang, server action, route"]
-    hyperdrive["Hyperdrive<br/><i>Pool kết nối + cache truy vấn</i>"]
-    cron["Cron Triggers<br/><i>Việc định kỳ</i>"]
+    web["apps/web<br/><i>Worker: Next.js through vinext</i><br/>Pages, server actions, routes"]
+    hyperdrive["Hyperdrive<br/><i>Connection pool + query cache</i>"]
+    cron["Cron Triggers<br/><i>Scheduled jobs</i>"]
   end
 
-  db[("PostgreSQL<br/><i>Neon hoặc tương đương</i><br/>Dữ liệu chính")]
+  db[("PostgreSQL<br/><i>Neon or equivalent</i><br/>Main data")]
 
   user -->|"HTTPS"| web
-  cron -->|"Gọi theo lịch"| web
-  web -->|"SQL qua Drizzle (2 binding: có/không cache)"| hyperdrive
+  cron -->|"Calls on schedule"| web
+  web -->|"SQL through Drizzle (2 bindings: with/without cache)"| hyperdrive
   hyperdrive -->|"TCP/TLS"| db
 
   classDef person fill:#08427b,stroke:#052e56,color:#fff
@@ -28,15 +28,15 @@ flowchart LR
   class db store
 ```
 
-| Khối          | Công nghệ                         | Trách nhiệm                                                            |
-| ------------- | --------------------------------- | ---------------------------------------------------------------------- |
-| `apps/web`    | Next.js (App Router), vinext, Workers | Render trang, server action, route; gọi `packages/core` (logic thuần) và `packages/db` (truy vấn) |
-| Hyperdrive    | Cloudflare Hyperdrive             | Giữ kết nối tới Postgres, cache truy vấn đọc                           |
-| Cron Triggers | Cloudflare                        | Việc định kỳ (dọn dữ liệu, gửi nhắc…); xóa nếu không dùng              |
-| PostgreSQL    | Postgres                          | Nguồn dữ liệu duy nhất; schema qua migration Drizzle                   |
+| Block         | Technology                            | Responsibility                                                                                        |
+| ------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `apps/web`    | Next.js (App Router), vinext, Workers | Renders pages, server actions, routes; calls `packages/core` (pure logic) and `packages/db` (queries) |
+| Hyperdrive    | Cloudflare Hyperdrive                 | Holds connections to Postgres, caches read queries                                                    |
+| Cron Triggers | Cloudflare                            | Scheduled jobs (cleaning up data, sending reminders…); delete if unused                               |
+| PostgreSQL    | Postgres                              | The only data source; schema through Drizzle migrations                                               |
 
-`packages/core`, `packages/db`, `packages/theme` là thư viện dùng chung, không phải khối chạy riêng: vẽ ở sơ đồ
-component khi cần.
+`packages/core`, `packages/db`, `packages/theme` are shared libraries, not separately running blocks: draw them in the
+component diagram when needed.
 
-**Nguồn sự thật:** `apps/*/cloudflare.config.ts` (binding), `apps/*/package.json`, `packages/db/src/schema.ts`,
+**Source of truth:** `apps/*/cloudflare.config.ts` (bindings), `apps/*/package.json`, `packages/db/src/schema.ts`,
 `docs/stack/architecture.md`.

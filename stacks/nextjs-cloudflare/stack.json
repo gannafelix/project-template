@@ -1,6 +1,6 @@
 {
   "name": "nextjs-cloudflare",
-  "description": "Next.js (vinext) trên Cloudflare Workers, pnpm monorepo, TypeScript strict, Tailwind, Drizzle + Postgres, Vitest, Playwright",
+  "description": "Next.js (vinext) on Cloudflare Workers, pnpm monorepo, TypeScript strict, Tailwind, Drizzle + Postgres, Vitest, Playwright",
   "commands": {
     "install": "pnpm install",
     "dev": "pnpm dev",

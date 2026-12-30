@@ -4,7 +4,7 @@ pnpm-lock.yaml
 **/dist/
 **/.vinext/
 **/.next/
-# File kiểu do dev server tự sinh lại mỗi lần chạy (git cũng bỏ qua)
+# Type file the dev server regenerates on every run (git ignores it too)
 **/next-env.d.ts
 **/.stryker-tmp/
 **/reports/
