@@ -1,5 +1,0 @@
-# D6: (1) PR của Dependabot đỏ ngay ở `pnpm install --frozen-lockfile`: `ERR_PNPM_OUTDATED_LOCKFILE`. (2) Nâng `postgres` ở `packages/db` xong thì ESLint báo hàng loạt `no-unsafe-*` trên cột Drizzle
-
-- **Nguyên nhân:** (1) Dependabot sửa `package.json` nhưng không sinh đúng `pnpm-lock.yaml` của pnpm mới; tách từng thư mục nên cùng một gói thành nhiều PR lệch nhau. (2) App không khai báo `postgres`, pnpm tự cài peer của `drizzle-orm` bằng bản cũ trong lockfile, nên có **hai bản `drizzle-orm`** và lớp `Column` của bản này không phải của bản kia
-- **Cách sửa:** (1) Không gộp PR của Dependabot. Gom các bản nâng vào một nhánh của mình, `pnpm install`, kiểm thử; PR của Dependabot tự đóng khi nhánh đích đã có bản mới. (2) `overrides: postgres: "^x.y.z"` trong `pnpm-workspace.yaml`; kiểm `ls node_modules/.pnpm | grep drizzle-orm@` chỉ còn một bản
-- **Phòng tránh:** [Tự động] CI chạy `--frozen-lockfile` và ESLint kiểu chặt. `dependabot.yml` gom cùng một gói ở mọi thư mục vào một PR (`groups` với `group-by: dependency-name`)

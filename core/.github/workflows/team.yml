@@ -1,0 +1,33 @@
+name: Detect teamwork
+
+# When the project gets a second person (a collaborator added, or a second commit author on staging) and stack.json
+# does not enable team yet, open an issue reminding the project owner to switch to team mode (docs/17). Opens only
+# once: if the issue is closed, it does not remind again.
+on:
+  member:
+    types: [added]
+  push:
+    branches: [staging]
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Enough history to count commit authors. Do not pin staging: a new project may not have that branch yet.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node scripts/detect-team.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
