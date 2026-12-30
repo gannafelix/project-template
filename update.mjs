@@ -8,6 +8,7 @@
 //   - dự án chưa sửa file đó        → nhận bản mới
 //   - dự án đã sửa, template cũng đổi → gộp; đụng cùng chỗ thì để dấu xung đột <<<<<<< và báo ra
 //   - template thêm file mới          → chép vào
+// Dự án còn sổ lỗi dạng bảng (trước khi mỗi lỗi là một file) thì tách bảng thành file trước khi gộp: splitBooks.
 // Không đụng: file của dự án có từ trước (ownFiles), README.md. Dự án phải sạch (đã commit) để xem diff sau khi chạy.
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -15,6 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { BOOKS, splitTables } from "./core/scripts/known-issues.mjs";
 import { appendMissingLines, InitError, TEMPLATE_META_FILE, walk } from "./init.mjs";
 import { renamePath, renameProjectText, renameStatuses, renameTemplateText } from "./renames.mjs";
 
@@ -205,6 +207,48 @@ function migrateStatuses(project) {
   return { moved: [], edited };
 }
 
+/** Tách một sổ lỗi dạng bảng ở `root` thành file <MÃ>.md. Trả về tên các file, rỗng nếu sổ không ở dạng bảng. */
+function splitBook(root, { page, dir }) {
+  const pageFile = path.join(root, page);
+  const target = path.join(root, dir);
+  // Đã có thư mục là đã chuyển rồi: dòng bảng còn sót (nếu có) do check-docs báo, không đụng tới.
+  if (!existsSync(pageFile) || existsSync(target)) return [];
+  const { entries, rest } = splitTables(readFileSync(pageFile, "utf8"));
+  if (!entries.length) return [];
+  mkdirSync(target, { recursive: true });
+  const names = new Set();
+  for (const { id, content } of entries) {
+    // Dự án lỡ đánh trùng mã: vẫn giữ đủ mỗi lỗi một file (W6-2.md), check-docs báo tên sai để đánh lại số.
+    let name = `${id}.md`;
+    for (let copy = 2; names.has(name); copy++) name = `${id}-${copy}.md`;
+    names.add(name);
+    writeFileSync(path.join(target, name), content);
+  }
+  writeFileSync(pageFile, rest);
+  return [...names];
+}
+
+/**
+ * Tách bảng ở cả bản template cũ đã dựng lẫn dự án, để từng lỗi được gộp ba bên như file thường: lỗi dự án tự thêm hay
+ * đã sửa giữ nguyên. Chạy sau migrateNames (sổ đã mang tên mới).
+ */
+function splitBooks({ project, baseOut, newOut, ownFiles }) {
+  for (const book of BOOKS) {
+    if (ownFiles.has(book.page) || !existsSync(path.join(newOut, book.dir))) continue;
+    const base = new Set(splitBook(baseOut, book));
+    if (!base.size) continue;
+    const mine = splitBook(project, book);
+    const own = mine.filter((name) => !base.has(name)).join(", ") || "không có";
+    console.log(`Tách ${book.page} thành ${mine.length} file trong ${book.dir}/ (dự án tự thêm: ${own})`);
+  }
+}
+
+/** Lỗi trong sổ mà dự án đã xóa (bản gốc có, dự án không): không thêm lại ở mỗi lần cập nhật. */
+const isDeletedEntry = ({ relative, project, baseOut }) =>
+  BOOKS.some(({ dir }) => relative.startsWith(`${dir}/`)) &&
+  existsSync(path.join(baseOut, relative)) &&
+  !existsSync(path.join(project, relative));
+
 function printMigration({ moved, edited }) {
   if (!moved.length && !edited.length) return;
   console.log(
@@ -235,10 +279,12 @@ function update({ target, from }) {
     const migration = migrateNames({ project, baseOut, meta });
 
     const ownFiles = new Set(meta.ownFiles ?? []);
+    splitBooks({ project, baseOut, newOut, ownFiles });
     const files = new Set([...walk(baseOut), ...walk(newOut)].map(toPosix));
     const report = { added: [], updated: [], merged: [], conflict: [], removed: [] };
     for (const relative of [...files].sort()) {
       if (NEVER_MERGED.has(relative) || ownFiles.has(relative) || relative === ".empty") continue;
+      if (isDeletedEntry({ relative, project, baseOut })) continue;
       const kind = mergeFile({ relative, project, baseOut, newOut });
       if (kind !== "same") report[kind].push(relative);
     }
