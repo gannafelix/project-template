@@ -106,7 +106,7 @@ test("who: finds the unmerged branch changing the function, with its author; ski
 test("who: says so clearly when nobody touches it", () => {
   const { dir, work } = setupRepos();
   try {
-    assert.match(whoIsWorking(work, "nobodyTouches"), /✓ No open branch or issue touches "nobodyTouches"/);
+    assert.match(whoIsWorking(work, "nobodyTouches"), /No open branch or issue touches "nobodyTouches"/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

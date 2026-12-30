@@ -116,7 +116,7 @@ Beyond SOLID:
 - Comments explain **why**, not **what** (the code already says that).
 - Do not leave commented-out code (Git has it). Do not put author names or dates in comments.
 - A comment that disagrees with the code: fix or delete it immediately.
-- Use comments for: non-obvious decisions, external constraints (library or platform limits), warnings (start with `WARNING:`). No icons or emoji in code, comments or docs.
+- Use comments for: non-obvious decisions, external constraints (library or platform limits), warnings (start with `WARNING:`). No icons or emoji in code, comments, docs, commits or PR bodies (including the default signature of AI tools); use words (`Wrong:`, `Right:`, `Warning:`). `scripts/check-no-icons.mjs` blocks them in CI.
 
 ## 8. Security (checklist for every change)
 

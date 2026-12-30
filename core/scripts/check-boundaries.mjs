@@ -54,11 +54,11 @@ function main() {
   }
   if (errors.length) {
     console.error(
-      `✗ Feature boundaries: ${errors.length} errors. Export what you need through the other feature's public API, or move it to a shared place (docs/06).\n  ${errors.join("\n  ")}`,
+      `Feature boundaries: ${errors.length} errors. Export what you need through the other feature's public API, or move it to a shared place (docs/06).\n  ${errors.join("\n  ")}`,
     );
     process.exit(1);
   }
-  console.log("✓ Feature boundaries: no imports into another feature's internals.");
+  console.log("Feature boundaries: no imports into another feature's internals.");
 }
 
 main();

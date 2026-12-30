@@ -103,7 +103,7 @@ function report({ errors, warnings }) {
   }
   for (const { file, message } of errors) {
     const where = file ? `${file}: ` : "";
-    console.error(annotate && file ? `::error file=${file}::${message}` : `✗ ${where}${message}`);
+    console.error(annotate && file ? `::error file=${file}::${message}` : `${where}${message}`);
   }
 }
 
@@ -116,7 +116,7 @@ function main() {
   const result = analyze(diffByFile(base), markers ? [...TEST_CASE, new RegExp(markers)] : TEST_CASE);
   report(result);
   if (!result.errors.length) {
-    console.log("✓ No tests deleted or skipped, no checks disabled.");
+    console.log("No tests deleted or skipped, no checks disabled.");
     return;
   }
   if (prBody().includes(SKIP_MARKER)) {
@@ -125,7 +125,7 @@ function main() {
   }
   console.error(
     [
-      `✗ ${result.errors.length} weakened checks against ${base}. Fix the root cause instead of deleting, skipping or disabling checks.`,
+      `${result.errors.length} weakened checks against ${base}. Fix the root cause instead of deleting, skipping or disabling checks.`,
       `If intentional (duplicate test, unsuitable rule), write "${SKIP_MARKER}" with a reason in the PR description.`,
     ].join("\n"),
   );

@@ -182,7 +182,7 @@ function claimIssue(issue, takeOver) {
     const mentions = others.map((login) => `@${login}`).join(", ");
     capture("gh", ["issue", "comment", String(issue), "--body", `@${me} took over this work from ${mentions}.`]);
   }
-  console.log(`✓ Claimed issue #${issue}: ${data.title}`);
+  console.log(`Claimed issue #${issue}: ${data.title}`);
   return data.title;
 }
 
@@ -215,7 +215,7 @@ function start(args) {
   } else {
     run("git", ["switch", "-c", branch, INTEGRATION_BRANCH]);
   }
-  console.log(`✓ On branch ${branch} (from ${INTEGRATION_BRANCH})`);
+  console.log(`On branch ${branch} (from ${INTEGRATION_BRANCH})`);
   if (issue) {
     console.log(
       `  Requirement code: ${requestId(issue)}. After the first commit, run "ship --draft" so the team sees what you are changing.`,
@@ -305,7 +305,7 @@ function ship(args) {
   }
   const existing = openPrUrl({ head: branch, base: INTEGRATION_BRANCH });
   if (existing) {
-    console.log(`✓ Updated PR: ${existing}`);
+    console.log(`Updated PR: ${existing}`);
     return;
   }
   git("fetch", "origin", INTEGRATION_BRANCH);
@@ -411,7 +411,7 @@ function whoIsWorking(args) {
     : [];
 
   if (!hits.length && !issues.length) {
-    console.log(`✓ No open branch or issue touches "${keyword}".`);
+    console.log(`No open branch or issue touches "${keyword}".`);
     return;
   }
   for (const hit of hits) {
@@ -435,7 +435,7 @@ function release() {
   if (!hasGh()) fail("GitHub CLI (gh) is required to open the release PR.");
   const existing = openPrUrl({ head: INTEGRATION_BRANCH, base: PRODUCTION_BRANCH });
   if (existing) {
-    console.log(`✓ A release PR is already open: ${existing}`);
+    console.log(`A release PR is already open: ${existing}`);
     return;
   }
   run("gh", [
@@ -464,7 +464,7 @@ function main() {
     handler(rest);
   } catch (error) {
     if (!(error instanceof FlowError)) throw error;
-    console.error(`✗ ${error.message}`);
+    console.error(`${error.message}`);
     process.exit(1);
   }
 }

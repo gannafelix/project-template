@@ -90,7 +90,7 @@ Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`. Scope: the module or 
 ## 7. CI
 
 - Every PR and every push runs `commands.check` and the build; E2E if the project has it.
-- Every PR also runs: feature boundaries (`check-boundaries`, blocking), docs traceability (`check-docs`, blocking), PR size (`check-pr-size`, warning only).
+- Every PR also runs: feature boundaries (`check-boundaries`, blocking), docs traceability (`check-docs`, blocking), no icons or emoji in added lines, commits and the PR body (`check-no-icons`, blocking), a `docs/10` row when code changes (`check-docs-updated`, blocking; warns when a feature's README did not change with its code), PR size (`check-pr-size`, warning only).
 - **Secret scanning with gitleaks**: a separate CI job scans the full git history on every PR and every push. GitHub secret scanning needs a paid plan for private repos, so gitleaks is the main scanning layer.
 - **Team detection** (`team.yml`): when the repo has a second person but `team` is not enabled, open an issue reminding the project owner ([docs/17](./17-teamwork.md)).
 - Automatic deploy (when enabled): push to `staging` → run migrations then deploy staging; push to `main` → deploy production. Deploy tokens live in GitHub Secrets, never in code. Details per stack.

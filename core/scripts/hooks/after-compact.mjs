@@ -1,11 +1,13 @@
-// SessionStart hook (after the conversation is compacted): gives Claude back the *state of the current work* so it
-// does not lose the thread. Does not repeat rules: Claude Code reloads CLAUDE.md (and AGENTS.md via @import) after
-// compaction; printing them again only costs context and loads two copies (Claude Code Memory docs). What compaction
-// loses is state: branch, requests in progress, files being edited, recent commits.
+// SessionStart hook (session start, after /clear, after the conversation is compacted):
+// - Every time: the project owner's rules in docs/16. Claude Code loads CLAUDE.md and AGENTS.md by itself, so they are
+//   not repeated, but it does not load docs/16, and rules that live only there get forgotten (scripts/lib/preferences.mjs).
+// - After compaction: also the *state of the current work* (branch, requests in progress, files being edited, recent
+//   commits), which compaction tends to lose.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { issueFromBranch, requestId } from "../git-flow.mjs";
+import { readOwnerRules } from "../lib/preferences.mjs";
 import { readStack, ROOT } from "../lib/stack.mjs";
 
 const MAX_FILES = 40;
@@ -45,7 +47,24 @@ const commits = git(["log", `-${RECENT_COMMITS}`, "--format=%h %s"])
   .split("\n")
   .filter(Boolean);
 
-const context = [
+/** Source of the SessionStart event (startup, clear, compact, resume), sent by Claude Code as JSON on stdin. */
+function source() {
+  try {
+    return JSON.parse(readFileSync(0, "utf8")).source;
+  } catch {
+    return undefined;
+  }
+}
+
+const rules = readOwnerRules();
+const ownerRules = rules.length
+  ? [
+      "Project owner's rules (docs/16). They apply to everything in this session, including commits, PRs and replies:",
+      ...rules.map((rule) => `- ${rule}`),
+    ]
+  : [];
+
+const state = [
   "The conversation was just compacted. Current state (reread files before editing, do not rely on memory):",
   "",
   `Branch: ${branch || "(detached HEAD)"}`,
@@ -58,7 +77,10 @@ const context = [
   "",
   "Recent commits:",
   list(commits, RECENT_COMMITS, "(no commits yet)"),
-].join("\n");
+];
+
+const context = [...(source() === "compact" ? [...state, ""] : []), ...ownerRules].join("\n");
+if (!context) process.exit(0);
 
 process.stdout.write(
   JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: context } }),

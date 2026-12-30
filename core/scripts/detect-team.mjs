@@ -132,7 +132,7 @@ function tryGh(args) {
 
 function main() {
   if (readStack()?.team) {
-    console.log("✓ stack.json already enables team: no check needed.");
+    console.log("stack.json already enables team: no check needed.");
     return;
   }
   const repo = tryGh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
@@ -143,7 +143,7 @@ function main() {
 
   console.log(`People with write access: ${logins.length}. Commit authors in ${DAYS} days: ${authors.count}.`);
   if (logins.length < 2 && authors.count < 2) {
-    console.log("✓ One-person project: keeping the current mode.");
+    console.log("One-person project: keeping the current mode.");
     return;
   }
   if (process.argv.includes("--dry-run") || !repo) {
@@ -151,7 +151,7 @@ function main() {
     return;
   }
   if (tryGh(["issue", "list", "--state", "all", "--label", LABEL, "--json", "number", "--jq", ".[0].number"])) {
-    console.log(`✓ An issue labeled ${LABEL} already exists (open or closed): not opening another.`);
+    console.log(`An issue labeled ${LABEL} already exists (open or closed): not opening another.`);
     return;
   }
   tryGh(["label", "create", LABEL, "--color", "5319E7", "--description", "Switch the project to team mode"]);
@@ -168,7 +168,7 @@ function main() {
     "--body",
     issueBody({ logins, authors, rows, owner }),
   ]);
-  console.log(`✓ Opened issue: ${url}`);
+  console.log(`Opened issue: ${url}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

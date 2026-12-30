@@ -95,10 +95,10 @@ function main() {
   }
 
   if (errors.length) {
-    console.error(`✗ Code ↔ docs traceability: ${errors.length} errors\n  ${errors.join("\n  ")}`);
+    console.error(`Code ↔ docs traceability: ${errors.length} errors\n  ${errors.join("\n  ")}`);
     process.exit(1);
   }
-  console.log(`✓ Code ↔ docs traceability: ${rules.size} BR rules, all codes cited in code exist in the registers.`);
+  console.log(`Code ↔ docs traceability: ${rules.size} BR rules, all codes cited in code exist in the registers.`);
 }
 
 main();

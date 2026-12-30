@@ -63,9 +63,9 @@ export function scanStagedSecrets() {
   const findings = [...findForbiddenFiles(), ...findSecretLines()];
   const gitleaksStatus = runGitleaks();
   if (findings.length === 0 && (gitleaksStatus === undefined || gitleaksStatus === 0)) return true;
-  if (findings.length) console.error(findings.map((finding) => `✗ ${finding}`).join("\n"));
+  if (findings.length) console.error(findings.map((finding) => `${finding}`).join("\n"));
   console.error(
-    "✗ Commit blocked because it may contain a secret. Remove the secret from the file (move it to a secret store, docs/13 section 8), " +
+    "Commit blocked because it may contain a secret. Remove the secret from the file (move it to a secret store, docs/13 section 8), " +
       "`git add` again and commit. False positive: add `gitleaks:allow` at the end of the line.",
   );
   return false;

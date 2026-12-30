@@ -20,6 +20,7 @@ Passes when all of these hold, on the code state **after the last edit**:
 - Docs go with the code (`docs/15` section 4, `docs/14`): added/changed business rules are in `docs/14`; affected diagrams are updated (`diagram` skill); hard-to-reverse decisions have an ADR. `node scripts/check-docs.mjs` is green (it also runs in CI).
 - `commands.check` is green on the current state (if the Stop hook ran and did not block, treat it as green; do not rerun).
 - `commands.e2e` is green if the UI changed and the project declares this command.
+- The diff, commits and the PR body you are about to write do not go against any line in `docs/16-preferences.md` (the session-start hook put those lines in context). Check group by group, including Low tier where `reviewer` is not called.
 - Every request worked on in this branch has a final status in `docs/10-requirements-log.md`, including the REQ line of this finish itself. Team mode (`team` in `stack.json`): skip this; the request is the issue in the branch name, and `ship` adds `Closes #<issue>` to the PR (`docs/17`).
 - Independent review by risk tier (tiers are defined in `.github/pull_request_template.md`; a diff touching paths in `.github/CODEOWNERS` is High). Subagents have a clean context, so they catch what the author missed, but each call costs nearly as much as a working session, so only call them when the risk is worth it:
   - **Low** (UI, text, docs, refactors covered by tests): no subagent.

@@ -43,11 +43,11 @@ function main() {
   }
   const fixes = lines(git("log", "--format=%s", `${base}..HEAD`)).filter((subject) => FIX_COMMIT.test(subject));
   if (!fixes.length) {
-    console.log("✓ No fix commits: regression test not required.");
+    console.log("No fix commits: regression test not required.");
     return;
   }
   if (touchesTests({ base, tests })) {
-    console.log(`✓ ${fixes.length} fix commits, tests added/changed.`);
+    console.log(`${fixes.length} fix commits, tests added/changed.`);
     return;
   }
   if (prBody().includes(SKIP_MARKER)) {
@@ -56,7 +56,7 @@ function main() {
   }
   console.error(
     [
-      `✗ Fix commits but no tests added/changed against ${base}:`,
+      `Fix commits but no tests added/changed against ${base}:`,
       ...fixes.map((subject) => `  - ${subject}`),
       "Add a test that reproduces the bug (docs/12 section 5). If the fix cannot be tested (text, config), write",
       `"${SKIP_MARKER}" with a reason in the PR description.`,

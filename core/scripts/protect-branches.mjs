@@ -20,7 +20,7 @@ const LEGACY_NAMES = ["bao-ve-" + "main-staging"];
 function gh(args, input) {
   const result = spawnSync("gh", args, { cwd: ROOT, encoding: "utf8", input });
   if (result.error) {
-    console.error("✗ GitHub CLI (gh) is required: https://cli.github.com, then `gh auth login`.");
+    console.error("GitHub CLI (gh) is required: https://cli.github.com, then `gh auth login`.");
     process.exit(1);
   }
   return result;
@@ -73,7 +73,7 @@ function buildRuleset({ checks, codeOwners }) {
 function main() {
   const repo = gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).stdout.trim();
   if (!repo) {
-    console.error("✗ Cannot determine the GitHub repo (did you run `git remote add origin` and `gh auth login`?).");
+    console.error("Cannot determine the GitHub repo (did you run `git remote add origin` and `gh auth login`?).");
     process.exit(1);
   }
   const names = JSON.stringify([RULESET_NAME, ...LEGACY_NAMES]);
@@ -87,9 +87,9 @@ function main() {
     const plan = /Upgrade to GitHub Pro|403/.test(list.stderr);
     console.error(
       plan
-        ? "✗ The current GitHub plan has no rulesets for private repos (needs GitHub Pro/Team or a public repo).\n" +
+        ? "The current GitHub plan has no rulesets for private repos (needs GitHub Pro/Team or a public repo).\n" +
             "  Remaining guards: the local pre-push hook and deny rules in .claude/settings.json (docs/11 section 5)."
-        : `✗ Cannot read rulesets: ${list.stderr.trim()}`,
+        : `Cannot read rulesets: ${list.stderr.trim()}`,
     );
     process.exit(1);
   }
@@ -101,11 +101,11 @@ function main() {
     : ["api", "-X", "POST", `repos/${repo}/rulesets`, "--input", "-"];
   const result = gh(args, body);
   if (result.status !== 0) {
-    console.error(`✗ Cannot write ruleset: ${result.stderr.trim()}`);
+    console.error(`Cannot write ruleset: ${result.stderr.trim()}`);
     process.exit(1);
   }
-  console.log(`✓ ${existingId ? "Updated" : "Created"} ruleset "${RULESET_NAME}" for main and staging of ${repo}.`);
-  if (codeOwners) console.log("✓ PRs touching areas in .github/CODEOWNERS need code owner approval.");
+  console.log(`${existingId ? "Updated" : "Created"} ruleset "${RULESET_NAME}" for main and staging of ${repo}.`);
+  if (codeOwners) console.log("PRs touching areas in .github/CODEOWNERS need code owner approval.");
 }
 
 main();

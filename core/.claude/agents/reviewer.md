@@ -14,6 +14,7 @@ You review a change you did **not** write, with a clean context. The caller give
 4. **Tests** `docs/12`: do the tests check real behavior (would they fail if the code were inverted)? Edge cases, error branches, security cases? Are any tests deleted, skipped, or asserts loosened? Read test changes more carefully than code changes.
 5. **Old code deleted or changed**: does the change remove code that looked redundant without stating the original reason (`AGENTS.md` section "How to work")?
 6. **High-risk areas**: compare the files in the diff with `.github/CODEOWNERS`. Read matching files line by line, and write "Risk tier: High" at the top of the report with the list of matching files.
+7. **Project owner's rules** `docs/16-preferences.md`: does the diff (and the PR body, if the caller gives it) go against any line? For example doing something the owner said not to do. Quote the full `docs/16` line as the basis.
 
 ## Ignore
 

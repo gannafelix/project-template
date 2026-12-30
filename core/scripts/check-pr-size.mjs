@@ -58,7 +58,7 @@ function main() {
   if (features.length > maxFeatures)
     warnings.push(`touches ${features.length} features (threshold ${maxFeatures}): ${features.join(", ")}`);
   if (!warnings.length) {
-    console.log(`✓ PR size: ${lines} code lines, ${features.length} features.`);
+    console.log(`PR size: ${lines} code lines, ${features.length} features.`);
     return;
   }
   const message = `Large PR: ${warnings.join("; ")}. Split by slice or by feature so it can be reviewed carefully (docs/11 section 2).`;
