@@ -4,11 +4,11 @@ paths:
   - "**/*.tsx"
 ---
 
-# Khi viết TypeScript
+# When writing TypeScript
 
-Chi tiết: `docs/stack/typescript-standards.md`.
+Details: `docs/stack/typescript-standards.md`.
 
-- Cấm `any`: dùng `unknown` rồi thu hẹp bằng Zod hoặc type guard. Không ép kiểu bằng `as` hay `!` để cho qua lỗi.
-- Giá trị cố định dùng union literal hoặc `as const`. Nội dung trong `content/` khai báo kiểu từ `types/`.
-- Dữ liệu từ API backend là `unknown` cho tới khi kiểm ở biên (Zod). Hàm gọi API nhận `fetch` làm tham số để test được.
-- Hàm tối đa 3 tham số (ESLint chặn), không tham số cờ boolean, return sớm, số "ma thuật" phải đặt tên.
+- `any` is forbidden: use `unknown`, then narrow with Zod or a type guard. Do not cast with `as` or `!` to get past an error.
+- Fixed values use union literals or `as const`. Content in `content/` declares its types from `types/`.
+- Data from the backend API is `unknown` until validated at the edge (Zod). Functions that call the API take `fetch` as a parameter so they can be tested.
+- Functions have at most 3 parameters (ESLint blocks more), no boolean flag parameters, early return, "magic" numbers must have names.

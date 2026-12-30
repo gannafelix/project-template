@@ -1,29 +1,29 @@
-# Quy chuẩn API (stack rust-axum)
+# API standards (stack rust-axum)
 
-> Áp dụng khi thêm hoặc sửa endpoint. Nguyên tắc chung về quyền và input ở `docs/06-coding-standards.md` và `docs/13-security-standards.md`.
+> Applies when adding or changing an endpoint. The general principles on permissions and input are in `docs/06-coding-standards.md` and `docs/13-security-standards.md`.
 
-## 1. Route
+## 1. Routes
 
-- Mỗi nhóm tài nguyên một file `src/routes/<nhóm>.rs`, đăng ký ở `src/routes/mod.rs`. Không khai báo route rải rác.
-- Đường dẫn danh từ số nhiều, chữ thường, gạch nối: `/orders`, `/orders/{id}`, `/leads`. Axum 0.8 dùng cú pháp `{id}` (không còn `:id`).
-- Method đúng ngữ nghĩa: `GET` đọc (không ghi), `POST` tạo, `PATCH` sửa một phần, `DELETE` xóa. Hành động nghiệp vụ không khớp CRUD thì dùng `POST /orders/{id}/cancel`.
-- `GET /health` trả 200 khi server và DB đều trả lời. Dùng cho healthcheck của Docker và theo dõi uptime; không cần đăng nhập, không trả thông tin nhạy cảm.
-- Đổi hợp đồng API làm hỏng client cũ thì thêm route mới hoặc trường mới (expand → contract), không đổi ngầm.
+- One file per resource group, `src/routes/<group>.rs`, registered in `src/routes/mod.rs`. Do not scatter route declarations.
+- Paths are plural nouns, lowercase, hyphenated: `/orders`, `/orders/{id}`, `/leads`. Axum 0.8 uses the `{id}` syntax (no longer `:id`).
+- Methods match their semantics: `GET` reads (never writes), `POST` creates, `PATCH` changes part of a resource, `DELETE` deletes. For a business action that does not fit CRUD use `POST /orders/{id}/cancel`.
+- `GET /health` returns 200 when both the server and the DB answer. Used for the Docker healthcheck and uptime monitoring; it needs no login and returns no sensitive information.
+- If an API contract change would break old clients, add a new route or a new field (expand → contract); do not change it silently.
 
-## 2. Handler
+## 2. Handlers
 
-Thứ tự cố định:
+Fixed order:
 
 ```rust
 pub async fn cancel_order(
     State(state): State<AppState>,
-    user: AuthUser,                    // 1. kiểm quyền (extractor), lỗi thì dừng trước mọi thứ
-    Path(id): Path<OrderId>,           // 2. input có kiểu (extractor trả 400 nếu sai dạng)
+    user: AuthUser,                    // 1. check permissions (extractor); on failure, stop before anything else
+    Path(id): Path<OrderId>,           // 2. typed input (the extractor returns 400 if malformed)
 ) -> Result<Json<OrderView>, AppError> {
-    let order = queries::find_owned(&state.db, id, user.id).await?   // 3. đọc
+    let order = queries::find_owned(&state.db, id, user.id).await?   // 3. read
         .ok_or(AppError::NotFound)?;
-    let change = orders::cancel(order.status)?;                       // 4. quyết định (thuần)
-    let mut tx = state.db.begin().await?;                             // 5. ghi trong transaction
+    let change = orders::cancel(order.status)?;                       // 4. decide (pure)
+    let mut tx = state.db.begin().await?;                             // 5. write in a transaction
     queries::apply_change(&mut tx, id, order.status, change).await?;
     audit::record(&mut tx, user.id, "order.cancel", id).await?;       // 6. audit
     tx.commit().await?;
@@ -31,50 +31,50 @@ pub async fn cancel_order(
 }
 ```
 
-- Handler chỉ điều phối, khoảng 40 dòng. Quy tắc nghiệp vụ nằm ở module thuần.
-- Kiểu trả về là struct `Serialize` riêng cho phản hồi (`OrderView`), không trả thẳng struct dòng DB: tránh lộ cột mới thêm sau này.
+- Handlers only orchestrate, about 40 lines. Business rules live in the pure module.
+- The return type is a separate `Serialize` struct for the response (`OrderView`); do not return the DB row struct directly: this avoids exposing columns added later.
 
-## 3. Lỗi
+## 3. Errors
 
-Mọi lỗi trả JSON cùng một dạng:
+Every error returns JSON in the same shape:
 
 ```json
-{ "error": "không tìm thấy đơn hàng" }
+{ "error": "order not found" }
 ```
 
-| Biến thể `AppError`                | HTTP | Thông điệp cho client                                                     | Log                               |
-| ---------------------------------- | ---- | ------------------------------------------------------------------------- | --------------------------------- |
-| `BadRequest(msg)`                  | 400  | `msg` (nói rõ ô nào sai, không lộ chi tiết kỹ thuật)                      | Không cần                         |
-| `Unauthorized`                     | 401  | Chung chung                                                               | Không cần                         |
-| `NotFound`                         | 404  | Chung chung. Không có quyền xem cũng trả 404, để không lộ bản ghi tồn tại | Không cần                         |
-| `Conflict(msg)`                    | 409  | `msg` (ví dụ trạng thái đã đổi, trùng)                                    | Không cần                         |
-| `Database(_)` và lỗi hệ thống khác | 500  | `"internal error"`                                                        | `tracing::error!` kèm nguyên nhân |
+| `AppError` variant                    | HTTP | Message to the client                                                                       | Log                              |
+| ------------------------------------- | ---- | ------------------------------------------------------------------------------------------- | -------------------------------- |
+| `BadRequest(msg)`                     | 400  | `msg` (says clearly which field is wrong, reveals no technical details)                     | Not needed                       |
+| `Unauthorized`                        | 401  | Generic                                                                                     | Not needed                       |
+| `NotFound`                            | 404  | Generic. No permission to view also returns 404, so as not to reveal that the record exists | Not needed                       |
+| `Conflict(msg)`                       | 409  | `msg` (for example the status has already changed, duplicate)                               | Not needed                       |
+| `Database(_)` and other system errors | 500  | `"internal error"`                                                                          | `tracing::error!` with the cause |
 
-- Thêm loại lỗi mới: thêm biến thể vào `AppError` và một dòng vào `match` trong `into_response`, kèm test mã trạng thái.
-- Lỗi do extractor của Axum (JSON sai dạng, thiếu `Content-Type`, path sai kiểu) mặc định trả chữ thuần. Muốn mọi lỗi đều là `{"error"}` thì bọc extractor (ví dụ tự viết `ValidJson<T>` dùng `JsonRejection` rồi đổi sang `AppError::BadRequest`).
-- Route không tồn tại trả 404 (có test).
+- Adding a new kind of error: add a variant to `AppError` and a line to the `match` in `into_response`, with a test of the status code.
+- Errors from Axum extractors (malformed JSON, missing `Content-Type`, wrong path type) return plain text by default. To make every error `{"error"}`, wrap the extractor (for example write your own `ValidJson<T>` that uses `JsonRejection` and converts it to `AppError::BadRequest`).
+- A route that does not exist returns 404 (tested).
 
 ## 4. Input
 
-- Body, query, path đều deserialize vào struct có kiểu (`Json<CreateLead>`, `Query<ListParams>`, `Path<OrderId>`). Không đọc `serde_json::Value` rồi lấy trường bằng tay.
-- `#[serde(deny_unknown_fields)]` cho body ghi dữ liệu, để client gửi nhầm trường thì biết ngay.
-- Validate ngay ở biên, trước khi đụng tới DB: chuỗi có giới hạn độ dài (hằng số có tên), số có khoảng hợp lệ, email/số điện thoại parse sang kiểu đã kiểm. Viết hàm `validate(self) -> Result<Checked, AppError>` thuần, có unit test, hoặc dùng crate validate nếu đã thống nhất thêm.
-- Không tin trường "ẩn" từ client: giá, trạng thái, chủ sở hữu luôn đọc lại từ DB.
-- Phân trang: `limit` có giá trị tối đa (ví dụ `MAX_PAGE_SIZE`), giá trị lạ thì về mặc định hoặc 400, không bao giờ 500.
+- Body, query and path are all deserialized into typed structs (`Json<CreateLead>`, `Query<ListParams>`, `Path<OrderId>`). Do not read a `serde_json::Value` and pick fields by hand.
+- `#[serde(deny_unknown_fields)]` on bodies that write data, so a client that sends a wrong field finds out immediately.
+- Validate at the edge, before touching the DB: strings have a length limit (a named constant), numbers have a valid range, emails/phone numbers are parsed into checked types. Write a pure `validate(self) -> Result<Checked, AppError>` function with unit tests, or use a validation crate if adding one has been agreed.
+- Do not trust "hidden" fields from the client: price, status and owner are always read back from the DB.
+- Pagination: `limit` has a maximum (for example `MAX_PAGE_SIZE`); an unexpected value falls back to the default or returns 400, never 500.
 
-## 5. Giới hạn, timeout, CORS
+## 5. Limits, timeout, CORS
 
-- `RequestBodyLimitLayer` và `TimeoutLayer` áp cho **mọi** route (đặt ở `app()`). Route cần body lớn hơn (tải tệp) thì đặt giới hạn riêng cho route đó, không nâng giới hạn chung.
-- Timeout trả 408. Truy vấn có thể lâu thì sửa truy vấn hoặc thêm index, không nâng timeout chung.
-- CORS (`CorsLayer`): `allow_origin` là danh sách domain thật lấy từ `CORS_ORIGINS`, **không** `Any` hay phản chiếu `Origin`. Chỉ cho các method và header thực sự dùng.
-- CORS không phải lớp bảo mật cho API: nó chỉ ràng trình duyệt. Mọi endpoint vẫn phải tự kiểm quyền.
+- `RequestBodyLimitLayer` and `TimeoutLayer` apply to **every** route (set in `app()`). For a route that needs a larger body (file upload), set a separate limit for that route; do not raise the general limit.
+- A timeout returns 408. If a query may be slow, fix the query or add an index; do not raise the general timeout.
+- CORS (`CorsLayer`): `allow_origin` is the list of real domains from `CORS_ORIGINS`, **not** `Any` and not a reflected `Origin`. Allow only the methods and headers actually used.
+- CORS is not a security layer for the API: it only constrains browsers. Every endpoint must still check permissions itself.
 
-## 6. Kiểm thử API
+## 6. API testing
 
-Mỗi endpoint mới có test trong `tests/` gọi thẳng router bằng `oneshot`:
+Every new endpoint has tests in `tests/` that call the router directly with `oneshot`:
 
-- [ ] Trường hợp đúng: mã trạng thái, dạng JSON, dữ liệu đã ghi vào DB.
-- [ ] Input sai: 400 với `{"error"}`.
-- [ ] Không đủ quyền hoặc không phải chủ: 401/404.
-- [ ] Chuyển trạng thái đua nhau: lần thứ hai trả 409.
-- [ ] Header cần có (`x-request-id`, CORS cho domain đúng, không có CORS cho domain lạ).
+- [ ] Success case: status code, JSON shape, data written to the DB.
+- [ ] Invalid input: 400 with `{"error"}`.
+- [ ] Insufficient permissions or not the owner: 401/404.
+- [ ] Racing state transitions: the second one returns 409.
+- [ ] Required headers (`x-request-id`, CORS for the right domain, no CORS for an unknown domain).

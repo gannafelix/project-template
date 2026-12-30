@@ -1,4 +1,4 @@
-// Logic nghiệp vụ THUẦN (Functional Core): không DB, không mạng, không env, không new Date() bên trong.
-// Mỗi module một nhóm quy tắc, có test cạnh bên. App và packages/db gọi vào đây; core không gọi ra ngoài.
+// PURE business logic (Functional Core): no DB, no network, no env, no new Date() inside.
+// One group of rules per module, with its test next to it. Apps and packages/db call in here; core does not call out.
 export * from "./brand.ts";
 export * from "./money.ts";

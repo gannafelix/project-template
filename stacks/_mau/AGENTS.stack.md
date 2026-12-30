@@ -1,9 +1,9 @@
 <!-- DOCS -->
 
-| Kiến trúc, cấu trúc thư mục của stack | `docs/stack/architecture.md` |
+| The stack's architecture, folder structure | `docs/stack/architecture.md` |
 
 <!-- RULES -->
 
-(Một câu: ngôn ngữ, framework, database, công cụ test.)
+(One sentence: language, framework, database, test tools.)
 
-(3–7 gạch đầu dòng, chỉ điều agent không tự suy ra được từ code và hay làm sai: chiều phụ thuộc giữa các phần, chỗ đặt logic thuần, bẫy của framework bản mới, chỗ để secret. Quy tắc chi tiết theo vùng file đặt ở `files/.claude/rules/*.md` có `paths:`; bảng kiểm thử ở `docs/testing.md`.)
+(3–7 bullets, only what an agent cannot infer from the code and often gets wrong: dependency direction between parts, where pure logic goes, traps in the framework's new version, where secrets live. Detailed rules per file area go in `files/.claude/rules/*.md` with `paths:`; the test table goes in `docs/testing.md`.)

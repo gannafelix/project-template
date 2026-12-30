@@ -1,4 +1,4 @@
-# Gói NuGet (Directory.Packages.props) và công cụ dotnet (.config/dotnet-tools.json).
+# NuGet packages (Directory.Packages.props) and dotnet tools (.config/dotnet-tools.json).
 - package-ecosystem: nuget
   directory: /
   target-branch: staging
@@ -12,7 +12,7 @@
   groups:
     minor-and-patch:
       update-types: ["minor", "patch"]
-# Image gốc trong Dockerfile (dotnet sdk, aspnet) và docker-compose.yml (postgres).
+# Base images in the Dockerfile (dotnet sdk, aspnet) and docker-compose.yml (postgres).
 - package-ecosystem: docker
   directory: /
   target-branch: staging

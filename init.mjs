@@ -1,12 +1,12 @@
-// Dựng dự án từ template: lõi (core/) + một stack (stacks/<tên>/). Xem README.md.
+// Creates a project from the template: core (core/) + one stack (stacks/<name>/). See README.md.
 //
-//   node init.mjs <stack> --name "Tên dự án"                    dựng ngay tại repo này (repo vừa tạo từ template)
-//   node init.mjs <stack> --name "Tên dự án" --target <thư mục>  áp quy chuẩn lên một dự án có sẵn
-//   node init.mjs --list                                         liệt kê các stack
-//   Thêm --slug <ten-ma> để tự đặt tên mã (tên gói, image, file service); mặc định lấy từ --name.
-//   Thêm --owner <tên GitHub hoặc @org/nhom> cho CODEOWNERS; mặc định lấy tài khoản đang đăng nhập gh.
+//   node init.mjs <stack> --name "Project name"                    create in this repo (one just made from the template)
+//   node init.mjs <stack> --name "Project name" --target <folder>  apply the standards to an existing project
+//   node init.mjs --list                                           list the stacks
+//   Add --slug <code-name> to choose the code name (package, image, service file); defaults to one derived from --name.
+//   Add --owner <GitHub name or @org/team> for CODEOWNERS; defaults to the account logged in to gh.
 //
-// Áp lên dự án có sẵn thì KHÔNG ghi đè file đã có (trừ khi thêm --force): in danh sách file bị bỏ qua để tự gộp tay.
+// On an existing project it does NOT overwrite files (unless --force): it lists the skipped files to merge by hand.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -16,8 +16,8 @@ const TEMPLATE_ROOT = import.meta.dirname;
 const CORE_DIR = path.join(TEMPLATE_ROOT, "core");
 const STACKS_DIR = path.join(TEMPLATE_ROOT, "stacks");
 /**
- * Token trong nội dung file. Tên mã có ba dạng: `ten-ma` (gói, image, file), `ten_ma` (tên crate Rust, module) và
- * `TenMa` (namespace, assembly .NET).
+ * Tokens in file contents. The code name has three forms: `code-name` (package, image, file), `code_name` (Rust crate,
+ * module) and `CodeName` (.NET namespace, assembly).
  */
 const TOKENS = {
   name: "{{PROJECT_NAME}}",
@@ -26,11 +26,11 @@ const TOKENS = {
   slugPascal: "{{SLUG_PASCAL}}",
   owner: "{{OWNER}}",
 };
-/** Chủ CODEOWNERS khi không có --owner và không hỏi được gh: giữ chỗ dễ thấy để sửa tay. */
-const OWNER_PLACEHOLDER = "@ten-github-cua-ban";
-/** Tên file chứa chuỗi này được đổi thành tên mã khi chép (ví dụ deploy/__SLUG__.service). */
+/** CODEOWNERS owner when there is no --owner and gh cannot tell: a visible placeholder to edit by hand. */
+const OWNER_PLACEHOLDER = "@your-github-name";
+/** File names containing this string get the code name when copied (e.g. deploy/__SLUG__.service). */
 const SLUG_IN_PATH = "__SLUG__";
-/** Thư mục và file chỉ dùng để phát triển template, xóa khi dựng tại chỗ. */
+/** Folders and files only used to develop the template, deleted when creating a project in place. */
 const TEMPLATE_ONLY = [
   "core",
   "stacks",
@@ -45,13 +45,13 @@ const TEMPLATE_ONLY = [
   ".github/SECURITY.md",
   "LICENSE",
 ];
-/** Dự án ghi lại đã dựng từ phiên bản template nào, để update.mjs biết gốc khi gộp ba bên. */
+/** The project records which template version it came from, so update.mjs knows the base of the three-way merge. */
 export const TEMPLATE_META_FILE = ".template.json";
 const STACK_MARKERS = { docs: "<!-- STACK:DOCS -->", rules: "<!-- STACK:RULES -->" };
 const STACK_SECTIONS = { docs: "<!-- DOCS -->", rules: "<!-- RULES -->" };
 /**
- * File của stack được ghép vào file của lõi thay vì chép đè. `indent`: mảnh dependabot viết ở cột 0 (để formatter
- * không đẩy lệch), khi ghép phải nằm dưới khóa `updates:` của lõi nên thụt vào 2 dấu cách.
+ * Stack files appended to a core file instead of overwriting it. `indent`: the dependabot fragment is written at column
+ * 0 (so the formatter does not shift it); once appended it must sit under the core's `updates:` key, hence 2 spaces.
  */
 const APPENDED_FILES = [
   { fragment: "dependabot.yml", destination: ".github/dependabot.yml", indent: "  " },
@@ -62,7 +62,7 @@ const fail = (message) => {
   throw new InitError(message);
 };
 
-/** "Cửa hàng API" → "cua-hang-api"; bỏ dấu tiếng Việt. */
+/** "Cửa hàng API" → "cua-hang-api"; strips Vietnamese accents. */
 function slugify(text) {
   return text
     .normalize("NFD")
@@ -73,7 +73,7 @@ function slugify(text) {
     .replace(/^-+|-+$/g, "");
 }
 
-/** "cua-hang-api" → "CuaHangApi"; phần bắt đầu bằng số giữ nguyên ("api-2" → "Api2"). */
+/** "cua-hang-api" → "CuaHangApi"; a part starting with a digit stays as is ("api-2" → "Api2"). */
 export const pascalCase = (slug) =>
   slug
     .split("-")
@@ -88,7 +88,7 @@ function listStacks() {
   );
 }
 
-/** Mọi file (đường dẫn tương đối) trong một thư mục, kể cả file ẩn. Thư mục không có thì rỗng: files/, docs/ của stack là tùy chọn. */
+/** Every file (relative path) in a folder, hidden ones included. A missing folder is empty: a stack's files/ and docs/ are optional. */
 export function walk(dir, prefix = "") {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((name) => {
@@ -97,15 +97,17 @@ export function walk(dir, prefix = "") {
   });
 }
 
-const PROJECT_NOTES_HEADING = "## Ghi chú riêng của dự án (có từ trước khi áp quy chuẩn)";
+const PROJECT_NOTES_HEADING = "## Project notes (from before the standards were applied)";
+/** Heading written by the Vietnamese version of the template: a project that has it was already merged. */
+const OLD_PROJECT_NOTES_HEADING = "## Ghi chú riêng của dự án (có từ trước khi áp quy chuẩn)";
 
-/** "/node_modules", "node_modules/" và "node_modules" cùng nghĩa với thư mục ở gốc: so sánh sau khi bỏ "/" hai đầu. */
+/** "/node_modules", "node_modules/" and "node_modules" mean the same for a root folder: compare without the outer "/". */
 const normalizeIgnoreLine = (line) => line.trim().replace(/^\/|\/$/g, "");
 
 /**
- * Nối các dòng của `incoming` mà `existing` chưa có (gitignore, gitattributes): giữ nguyên dòng cũ và thứ tự.
- * Dòng phủ định (`!.env.example`) đã có sẵn vẫn được nối lại nếu một dòng đứng trước nó trong `incoming` được nối:
- * gitignore lấy dòng khớp cuối cùng, nên `.env*` nối vào sau `!.env.example` cũ sẽ ignore luôn file mẫu.
+ * Appends the lines of `incoming` that `existing` lacks (gitignore, gitattributes), keeping existing lines and order.
+ * An existing negation (`!.env.example`) is appended again if a line before it in `incoming` was appended: gitignore
+ * uses the last matching line, so `.env*` appended after an old `!.env.example` would ignore the sample file too.
  */
 export function appendMissingLines(existing, incoming) {
   const present = new Set(existing.split(/\r?\n/).map(normalizeIgnoreLine));
@@ -117,25 +119,25 @@ export function appendMissingLines(existing, incoming) {
     if (isMissing && !line.trim().startsWith("#")) appendedBefore = true;
     return isMissing || reapplyNegation;
   });
-  // Chỉ còn thiếu comment (tiêu đề nhóm) thì thôi: nối vào chỉ để lại một tiêu đề rỗng.
+  // Only comments (group titles) missing: skip, appending them would just leave an empty title.
   const hasRealLine = missing.some((line) => !line.trim().startsWith("#"));
   return hasRealLine ? `${existing.trimEnd()}\n\n${missing.join("\n")}\n` : existing;
 }
 
 /**
- * File đã có ở dự án đích nhưng gộp được thay vì bỏ qua. AGENTS.md: quy chuẩn đứng đầu, nội dung cũ giữ nguyên ở
- * cuối (có thể là khối do công cụ tự sinh, ví dụ của `next dev`, xóa đi thì công cụ lại thêm vào).
+ * Files that already exist in the target project but can be merged instead of skipped. AGENTS.md: the standards come
+ * first, the old content stays at the end (it may be a block a tool generates, e.g. `next dev`, which would add it back).
  */
 const MERGERS = {
   "AGENTS.md": (existing, incoming) =>
-    existing.includes(PROJECT_NOTES_HEADING)
+    [PROJECT_NOTES_HEADING, OLD_PROJECT_NOTES_HEADING].some((heading) => existing.includes(heading))
       ? existing
       : `${incoming.trimEnd()}\n\n${PROJECT_NOTES_HEADING}\n\n${existing.trim()}\n`,
   ".gitignore": appendMissingLines,
   ".gitattributes": appendMissingLines,
 };
 
-/** Chép từng file; file đã có ở đích thì gộp (nếu có cách gộp) hoặc bỏ qua (ghi vào skipped), trừ khi force. */
+/** Copies file by file; a file that exists at the target is merged (if possible) or skipped (added to skipped), unless force. */
 function copyTree({ from, to, force, skipped, slug }) {
   for (const relative of walk(from)) {
     const destination = path.join(to, toDestination(relative, slug));
@@ -154,12 +156,12 @@ function copyTree({ from, to, force, skipped, slug }) {
   }
 }
 
-/** Tách AGENTS.stack.md thành phần DOCS (hàng bảng) và RULES (quy tắc). */
+/** Splits AGENTS.stack.md into DOCS (table rows) and RULES. */
 function readStackAgents(stackDir) {
   const text = readFileSync(path.join(stackDir, "AGENTS.stack.md"), "utf8");
   const docsAt = text.indexOf(STACK_SECTIONS.docs);
   const rulesAt = text.indexOf(STACK_SECTIONS.rules);
-  if (docsAt < 0 || rulesAt < docsAt) fail("AGENTS.stack.md phải có <!-- DOCS --> rồi tới <!-- RULES -->.");
+  if (docsAt < 0 || rulesAt < docsAt) fail("AGENTS.stack.md must have <!-- DOCS --> and then <!-- RULES -->.");
   return {
     docs: text.slice(docsAt + STACK_SECTIONS.docs.length, rulesAt).trim(),
     rules: text.slice(rulesAt + STACK_SECTIONS.rules.length).trim(),
@@ -170,8 +172,8 @@ function mergeAgents({ target, stackDir }) {
   const file = path.join(target, "AGENTS.md");
   if (!existsSync(file)) return;
   const sections = readStackAgents(stackDir);
-  // Hàng của stack phải dính liền hàng cuối bảng của lõi: formatter hay chèn dòng trống trước comment, còn một dòng
-  // trống ở giữa thì markdown tách thành bảng thứ hai không có tiêu đề.
+  // The stack's rows must touch the last row of the core's table: formatters like to add a blank line before the comment,
+  // and with a blank line in between markdown splits them into a second table without a header.
   const merged = readFileSync(file, "utf8")
     .replace(new RegExp(`\\n\\s*${STACK_MARKERS.docs}`), `\n${sections.docs}`)
     .replace(STACK_MARKERS.rules, sections.rules);
@@ -190,18 +192,18 @@ function appendStackFragments({ target, stackDir }) {
       continue;
     }
     const current = readFileSync(file, "utf8");
-    // gitignore: chỉ nối dòng còn thiếu (dự án có sẵn thường đã có node_modules/…). dependabot: nối cả khối một lần.
+    // gitignore: only append missing lines (existing projects usually have node_modules/…). dependabot: the whole block once.
     if (fragment === "gitignore") writeFileSync(file, appendMissingLines(current, indented));
     else if (!current.includes(indented.trim())) writeFileSync(file, `${current.trimEnd()}\n\n${indented}\n`);
   }
 }
 
 /**
- * Gộp package.json có sẵn với yêu cầu của stack:
- * - `wanted` (stack.json → packageJson): thêm khóa còn thiếu. Khóa đã có mà khác giá trị thì giữ (dự án có thể có lý
- *   do riêng) và trả về trong `conflicts` để gộp tay.
- * - `required` (stack.json → packageJsonRequired): luôn đặt, vì công cụ của stack không chạy được với giá trị cũ
- *   (ví dụ Vitest đòi @types/node mới hơn bản create-next-app tạo sẵn). Thay đổi trả về trong `changed`.
+ * Merges an existing package.json with the stack's needs:
+ * - `wanted` (stack.json → packageJson): adds missing keys. A key with a different value is kept (the project may have
+ *   its reasons) and returned in `conflicts` to merge by hand.
+ * - `required` (stack.json → packageJsonRequired): always set, because the stack's tools do not work with the old value
+ *   (e.g. Vitest needs a newer @types/node than create-next-app installs). Changes are returned in `changed`.
  */
 function mergePackageJson({ target, wanted, required }) {
   const file = path.join(target, "package.json");
@@ -213,7 +215,7 @@ function mergePackageJson({ target, wanted, required }) {
     for (const [key, value] of Object.entries(entries)) {
       if (!(key in pkg[section])) pkg[section][key] = value;
       else if (pkg[section][key] !== value) {
-        result.conflicts.push(`${section}.${key}: đang "${pkg[section][key]}", chuẩn "${value}"`);
+        result.conflicts.push(`${section}.${key}: is "${pkg[section][key]}", standard is "${value}"`);
       }
     }
   }
@@ -221,7 +223,7 @@ function mergePackageJson({ target, wanted, required }) {
     pkg[section] ??= {};
     for (const [key, value] of Object.entries(entries)) {
       if (pkg[section][key] === value) continue;
-      result.changed.push(`${section}.${key}: "${pkg[section][key] ?? "(chưa có)"}" → "${value}"`);
+      result.changed.push(`${section}.${key}: "${pkg[section][key] ?? "(not set)"}" → "${value}"`);
       pkg[section][key] = value;
     }
   }
@@ -229,7 +231,7 @@ function mergePackageJson({ target, wanted, required }) {
   return result;
 }
 
-/** Thay token trong các file vừa chép. File nhị phân (có byte 0, ví dụ font) bỏ qua. */
+/** Replaces tokens in the files just copied. Binary files (containing a 0 byte, e.g. fonts) are skipped. */
 function fillTokens({ target, files, values }) {
   for (const relative of files) {
     const file = path.join(target, relative);
@@ -242,7 +244,7 @@ function fillTokens({ target, files, values }) {
   }
 }
 
-/** Bật hook git của lõi (.githooks): không phụ thuộc husky nên stack nào cũng dùng được. */
+/** Enables the core's git hooks (.githooks): no husky needed, so it works for every stack. */
 function enableGitHooks(target) {
   if (!existsSync(path.join(target, ".git"))) return false;
   execFileSync("git", ["config", "core.hooksPath", ".githooks"], { cwd: target });
@@ -254,9 +256,9 @@ const git = (args) =>
   execFileSync("git", args, { cwd: TEMPLATE_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
 /**
- * Phiên bản template đang dùng: commit và cây thư mục (tree). Repo tạo bằng "Use this template" có commit khác hẳn
- * template nhưng cùng tree, nên update.mjs tìm lại được commit gốc theo tree. `ownFiles`: file của dự án có từ trước
- * (init bỏ qua), update không bao giờ gộp vào.
+ * Template version in use: commit and tree. A repo made with "Use this template" has a different commit from the template
+ * but the same tree, so update.mjs can find the base commit by tree. `ownFiles`: files the project had before (skipped
+ * by init); update never merges into them.
  */
 function writeTemplateMeta({ target, stack, name, slug, owner, ownFiles }) {
   let version = null;
@@ -265,9 +267,9 @@ function writeTemplateMeta({ target, stack, name, slug, owner, ownFiles }) {
     version = git(["rev-parse", "HEAD"]);
     tree = git(["rev-parse", "HEAD^{tree}"]);
     if (git(["status", "--porcelain"]))
-      console.log("! Template có thay đổi chưa commit: update sau này sẽ lấy gốc là commit HEAD.");
+      console.log("! The template has uncommitted changes: later updates will use the HEAD commit as the base.");
   } catch {
-    console.log("! Template không phải repo git: không ghi được phiên bản, update phải truyền --from.");
+    console.log("! The template is not a git repo: its version cannot be recorded, updates will need --from.");
   }
   const meta = { version, tree, stack, name, slug, owner, ownFiles };
   writeFileSync(
@@ -283,7 +285,7 @@ function removeTemplateFiles() {
   }
 }
 
-/** Chủ CODEOWNERS: --owner, không có thì tài khoản gh đang đăng nhập, không có nữa thì để giữ chỗ. */
+/** CODEOWNERS owner: --owner, else the account logged in to gh, else the placeholder. */
 function resolveOwner(option) {
   if (option) return option.startsWith("@") ? option : `@${option}`;
   try {
@@ -293,24 +295,25 @@ function resolveOwner(option) {
     }).trim();
     if (login) return `@${login}`;
   } catch {
-    // Không có gh hoặc chưa đăng nhập: rơi xuống giữ chỗ.
+    // No gh, or not logged in: fall through to the placeholder.
   }
   return OWNER_PLACEHOLDER;
 }
 
 function init({ stack, name, slug: slugOption, owner: ownerOption, target, force }) {
-  if (!listStacks().includes(stack)) fail(`Không có stack "${stack}". Có: ${listStacks().join(", ")}`);
-  if (!name) fail('Thiếu --name "Tên dự án".');
+  if (!listStacks().includes(stack)) fail(`No stack "${stack}". Available: ${listStacks().join(", ")}`);
+  if (!name) fail('Missing --name "Project name".');
   const slug = slugOption ?? slugify(name);
   if (!/^[a-z][a-z0-9-]*$/.test(slug))
-    fail(`Tên mã "${slug}" không hợp lệ: chữ thường, số, gạch nối, bắt đầu bằng chữ.`);
+    fail(`Invalid code name "${slug}": use lowercase letters, digits and hyphens, starting with a letter.`);
   const owner = resolveOwner(ownerOption);
   const inPlace = path.resolve(target) === TEMPLATE_ROOT;
-  if (existsSync(path.join(target, "stack.json")) && !force) fail(`${target} đã có stack.json (đã init rồi).`);
+  if (existsSync(path.join(target, "stack.json")) && !force)
+    fail(`${target} already has stack.json (init already ran).`);
 
   const stackDir = path.join(STACKS_DIR, stack);
   const skipped = [];
-  // Dựng tại chỗ: README của template bị thay bằng README của dự án, nên luôn ghi đè.
+  // Creating in place: the template's README is replaced by the project's, so always overwrite.
   copyTree({ from: CORE_DIR, to: target, force: force || inPlace, skipped, slug });
   copyTree({ from: path.join(stackDir, "files"), to: target, force: force || inPlace, skipped, slug });
   copyTree({ from: path.join(stackDir, "docs"), to: path.join(target, "docs", "stack"), force, skipped, slug });
@@ -324,7 +327,7 @@ function init({ stack, name, slug: slugOption, owner: ownerOption, target, force
     required: stackConfig.packageJsonRequired,
   });
 
-  // Chỉ thay token trong file vừa chép (file bị bỏ qua là của dự án, giữ nguyên).
+  // Only replace tokens in files just copied (skipped files belong to the project and stay as they are).
   const written = [...walk(CORE_DIR), ...walk(path.join(stackDir, "files"))]
     .map((relative) => toDestination(relative, slug))
     .filter((relative) => !skipped.includes(path.relative(process.cwd(), path.join(target, relative))));
@@ -345,20 +348,23 @@ function init({ stack, name, slug: slugOption, owner: ownerOption, target, force
   if (inPlace) removeTemplateFiles();
 
   const { commands } = stackConfig;
-  console.log(`Đã dựng "${name}" với stack ${stack} tại ${target}`);
-  if (skipped.length) console.log(`! Bỏ qua ${skipped.length} file đã có (gộp tay):\n  ${skipped.join("\n  ")}`);
+  console.log(`Created "${name}" with stack ${stack} in ${target}`);
+  if (skipped.length)
+    console.log(`! Skipped ${skipped.length} existing files (merge by hand):\n  ${skipped.join("\n  ")}`);
   const { conflicts, changed } = packageResult;
-  if (changed.length) console.log(`package.json đã nâng (stack bắt buộc):\n  ${changed.join("\n  ")}`);
+  if (changed.length) console.log(`package.json upgraded (required by the stack):\n  ${changed.join("\n  ")}`);
   if (conflicts.length)
-    console.log(`! package.json khác chuẩn ở ${conflicts.length} chỗ (gộp tay):\n  ${conflicts.join("\n  ")}`);
+    console.log(
+      `! package.json differs from the standard in ${conflicts.length} places (merge by hand):\n  ${conflicts.join("\n  ")}`,
+    );
   if (owner === OWNER_PLACEHOLDER)
     console.log(
-      `! CODEOWNERS đang để ${OWNER_PLACEHOLDER}: sửa tay trong .github/CODEOWNERS (hoặc chạy lại với --owner).`,
+      `! CODEOWNERS still has ${OWNER_PLACEHOLDER}: edit .github/CODEOWNERS by hand (or rerun with --owner).`,
     );
-  if (!hooksOn) console.log("! Chưa phải repo git: sau git init, chạy git config core.hooksPath .githooks");
-  // Format một lần sau khi cài: AGENTS.md vừa được ghép thêm hàng của stack nên bảng chưa thẳng hàng.
-  const steps = [commands.install, commands.format, commands.check, "commit đầu tiên"].filter(Boolean);
-  console.log(`Tiếp theo: ${steps.join("  →  ")}`);
+  if (!hooksOn) console.log("! Not a git repo yet: after git init, run git config core.hooksPath .githooks");
+  // Format once after installing: AGENTS.md just got the stack's rows, so its table is not aligned yet.
+  const steps = [commands.install, commands.format, commands.check, "first commit"].filter(Boolean);
+  console.log(`Next: ${steps.join("  →  ")}`);
 }
 
 function main() {
@@ -394,5 +400,5 @@ function main() {
   }
 }
 
-// Chỉ chạy CLI khi gọi trực tiếp; update.mjs import các hàm ở trên.
+// Runs the CLI only when called directly; update.mjs imports the functions above.
 if (import.meta.main) main();

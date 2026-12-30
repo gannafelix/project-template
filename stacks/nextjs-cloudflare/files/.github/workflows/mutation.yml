@@ -1,11 +1,12 @@
 name: Mutation test
 
-# Đo test có thật sự bắt lỗi không (docs/12 mục 4): Stryker cố tình sửa code logic thuần (packages/core) rồi chạy lại
-# Vitest, bản sửa nào test vẫn xanh là chỗ test hở. Chậm nên chạy hằng tuần, không chặn PR. Điểm dưới ngưỡng "break"
-# trong stryker.config.json thì đỏ; báo cáo HTML tải ở artifact. Chạy ở máy: pnpm test:mutation
+# Measures whether the tests really catch bugs (docs/12 section 4): Stryker deliberately changes the pure logic code
+# (packages/core) and reruns Vitest; a change that leaves the tests green is a gap in the tests. It is slow, so it runs
+# weekly and does not block PRs. A score below the "break" threshold in stryker.config.json fails; download the HTML
+# report from the artifact. Run locally: pnpm test:mutation
 on:
   schedule:
-    - cron: "0 3 * * 1" # 10:00 thứ Hai giờ Việt Nam
+    - cron: "0 3 * * 1" # 10:00 Monday, Vietnam time
   workflow_dispatch:
 
 permissions:

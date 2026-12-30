@@ -1,6 +1,6 @@
 {
   "name": "nextjs-npm",
-  "description": "Một app Next.js (App Router) dùng npm, TypeScript strict, Tailwind, Prettier, ESLint kiểu chặt, Vitest, Playwright",
+  "description": "One Next.js app (App Router) with npm, TypeScript strict, Tailwind, Prettier, strict type-checked ESLint, Vitest, Playwright",
   "commands": {
     "install": "npm install",
     "dev": "npm run dev",

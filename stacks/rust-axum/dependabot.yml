@@ -1,4 +1,4 @@
-# Crate Rust (Cargo.toml / Cargo.lock).
+# Rust crates (Cargo.toml / Cargo.lock).
 - package-ecosystem: cargo
   directory: /
   target-branch: staging
@@ -12,7 +12,7 @@
   groups:
     minor-and-patch:
       update-types: ["minor", "patch"]
-# Image gốc trong Dockerfile (rust, debian).
+# Base images in the Dockerfile (rust, debian).
 - package-ecosystem: docker
   directory: /
   target-branch: staging

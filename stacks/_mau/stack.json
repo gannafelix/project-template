@@ -1,14 +1,14 @@
 {
-  "name": "ten-stack",
-  "description": "Một câu: ngôn ngữ, framework, DB, công cụ test",
+  "name": "stack-name",
+  "description": "One sentence: language, framework, DB, test tools",
   "commands": {
-    "install": "lệnh cài phụ thuộc, kèm: node scripts/hooks/setup.mjs",
-    "dev": "lệnh chạy khi phát triển",
-    "format": "lệnh format cả dự án (init nhắc chạy một lần sau khi cài)",
-    "check": "lệnh gộp: kiểm định dạng + lint + kiểm kiểu + test",
-    "stopCheck": "bản nhanh của check cho hook Stop (bỏ bước kiểm định dạng vì hook đã format); bỏ khóa này thì dùng check",
-    "e2e": "lệnh test giao diện/tích hợp (bỏ nếu không có)",
-    "preCommit": "lệnh chạy trước mỗi commit, chỉ trên file đã stage (bỏ nếu không có)"
+    "install": "command that installs dependencies, plus: node scripts/hooks/setup.mjs",
+    "dev": "command to run during development",
+    "format": "command that formats the whole project (init reminds you to run it once after installing)",
+    "check": "combined command: format check + lint + type check + tests",
+    "stopCheck": "fast version of check for the Stop hook (no format check, the hook already formats); drop this key to use check",
+    "e2e": "UI/integration test command (drop if none)",
+    "preCommit": "command run before each commit, staged files only (drop if none)"
   },
   "fileHooks": [
     { "match": "\\.py$", "run": ["ruff", "format", "{file}"] },
@@ -17,6 +17,6 @@
   "ignoreSegments": [".venv", "build"],
   "tests": {
     "files": "(^|/)tests?/|_test\\.py$",
-    "markers": "regex dòng code là test, cho ngôn ngữ đặt test trong file nguồn (bỏ nếu không cần)"
+    "markers": "regex for code lines that are tests, for languages with tests inside source files (drop if not needed)"
   }
 }

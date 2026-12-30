@@ -1,6 +1,6 @@
 {
   "name": "rust-axum",
-  "description": "Rust + Axum + SQLx (SQLite), test gọi thẳng router, deploy Docker Compose hoặc systemd + Caddy",
+  "description": "Rust + Axum + SQLx (SQLite), tests call the router directly, deployed with Docker Compose or systemd + Caddy",
   "commands": {
     "install": "cargo fetch && node scripts/hooks/setup.mjs",
     "dev": "cargo run",

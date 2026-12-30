@@ -1,15 +1,16 @@
-// Cập nhật quy chuẩn cho dự án đã dựng từ template, giữ phần dự án đã tùy biến. Xem README.md.
+// Updates the standards of a project created from the template, keeping the project's own changes. See README.md.
 //
-//   node ../project-template/update.mjs --target <dự án>               từ phiên bản ghi trong .template.json
-//   node ../project-template/update.mjs --target <dự án> --from <sha>  tự chỉ phiên bản gốc
+//   node ../project-template/update.mjs --target <project>               from the version recorded in .template.json
+//   node ../project-template/update.mjs --target <project> --from <sha>  choose the base version yourself
 //
-// Cách làm: dựng template ở phiên bản cũ và phiên bản hiện tại vào hai thư mục tạm (bằng chính init.mjs của từng
-// phiên bản), rồi gộp ba bên từng file vào dự án bằng `git merge-file`:
-//   - dự án chưa sửa file đó        → nhận bản mới
-//   - dự án đã sửa, template cũng đổi → gộp; đụng cùng chỗ thì để dấu xung đột <<<<<<< và báo ra
-//   - template thêm file mới          → chép vào
-// Dự án còn sổ lỗi dạng bảng (trước khi mỗi lỗi là một file) thì tách bảng thành file trước khi gộp: splitBooks.
-// Không đụng: file của dự án có từ trước (ownFiles), README.md. Dự án phải sạch (đã commit) để xem diff sau khi chạy.
+// How: renders the template at the old and the current version into two temp folders (each with its own init.mjs), then
+// three-way merges file by file into the project with `git merge-file`:
+//   - the project did not change the file     → takes the new version
+//   - both the project and the template did   → merged; overlapping edits get <<<<<<< conflict markers and are reported
+//   - the template added a file               → copied in
+// A project whose known issues are still a table (before one file per issue) gets it split into files first: splitBooks.
+// Never touched: files the project had before (ownFiles), README.md. The project must be clean (committed) so you can
+// review the diff afterwards.
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -21,18 +22,19 @@ import { appendMissingLines, InitError, TEMPLATE_META_FILE, walk } from "./init.
 import { renamePath, renameProjectText, renameStatuses, renameTemplateText } from "./renames.mjs";
 
 const TEMPLATE_ROOT = import.meta.dirname;
-/** Không bao giờ gộp: README là của dự án; .template.json ghi lại sau cùng. */
+/** Never merged: README belongs to the project; .template.json is rewritten at the end. */
 const NEVER_MERGED = new Set(["README.md", TEMPLATE_META_FILE]);
-/** Gộp bằng cách thêm dòng còn thiếu: dự án có sẵn thường có dòng riêng xen kẽ, gộp ba bên dễ xung đột vô ích. */
+/** Merged by appending missing lines: projects usually have their own lines in between, so a three-way merge conflicts for nothing. */
 const LINE_MERGED = new Set([".gitignore", ".gitattributes"]);
 /**
- * Sổ ghi chép (yêu cầu, quy tắc nghiệp vụ, ADR): phần chữ là của template, dòng trong bảng là của dự án. Gộp ba bên
- * hay xung đột vì dòng của dự án nằm sát tiêu đề bảng mà template vừa đổi; nên lấy bản mới rồi chèn lại các dòng.
+ * Registers (requests, business rules, ADRs): the text is the template's, the table rows are the project's. A three-way
+ * merge tends to conflict because project rows sit right under the table header the template just changed, so take the
+ * new version and put the rows back.
  */
 const REGISTERS = new Set(["docs/10-requirements-log.md", "docs/14-business-rules.md", "docs/decisions/README.md"]);
 const REGISTER_ROW = /^\|\s*(REQ|BR|ADR)-\d/;
 
-/** Bản mới của template, với các dòng sổ của dự án chèn ngay dưới dòng kẻ của bảng cuối (giữ thứ tự của dự án). */
+/** The template's new version with the project's rows inserted right under the last table's separator (project order kept). */
 export function mergeRegister(mine, next) {
   const lines = next.replace(/\n+$/, "").split("\n");
   const templateRows = new Set(lines.filter((line) => REGISTER_ROW.test(line)));
@@ -55,11 +57,13 @@ const toPosix = (file) => file.replaceAll("\\", "/");
 function readMeta(project) {
   const file = path.join(project, TEMPLATE_META_FILE);
   if (!existsSync(file))
-    fail(`${project} chưa có ${TEMPLATE_META_FILE}: tạo tay (stack, name, slug, ownFiles) rồi chạy với --from.`);
+    fail(
+      `${project} has no ${TEMPLATE_META_FILE}: create it by hand (stack, name, slug, ownFiles), then run with --from.`,
+    );
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-/** Commit gốc: --from, hoặc commit trong .template.json, hoặc commit của template có cùng tree (repo "Use this template"). */
+/** Base commit: --from, else the commit in .template.json, else the template commit with the same tree ("Use this template" repos). */
 function resolveBase({ from, meta }) {
   const candidate = from ?? meta.version;
   if (candidate && spawnSync("git", ["cat-file", "-e", `${candidate}^{commit}`], { cwd: TEMPLATE_ROOT }).status === 0) {
@@ -71,34 +75,36 @@ function resolveBase({ from, meta }) {
       .find((line) => line.endsWith(` ${meta.tree}`));
     if (match) return match.split(" ")[0];
   }
-  return fail("Không tìm được phiên bản gốc trong lịch sử template. Truyền --from <sha> (commit gần ngày dựng dự án).");
+  return fail(
+    "Base version not found in the template's history. Pass --from <sha> (a commit near the day the project was created).",
+  );
 }
 
-/** Xuất template ở một commit ra thư mục, qua index tạm: không đụng index hay thư mục làm việc của template. */
+/** Exports the template at a commit to a folder through a temp index: the template's index and working tree stay untouched. */
 function exportVersion({ commit, destination, work }) {
   const env = { ...process.env, GIT_INDEX_FILE: path.join(work, "index") };
   git(["read-tree", commit], TEMPLATE_ROOT, env);
   git(["checkout-index", "-a", `--prefix=${toPosix(destination)}/`], TEMPLATE_ROOT, env);
 }
 
-/** Dựng template vào `output` bằng init.mjs của chính phiên bản đó. package.json của dự án đi kèm để init gộp scripts. */
+/** Renders the template into `output` with that version's own init.mjs. The project's package.json goes along so init merges scripts. */
 function render({ templateDir, meta, output, project }) {
   mkdirSync(output, { recursive: true });
   const packageJson = path.join(project, "package.json");
   if (existsSync(packageJson)) cpSync(packageJson, path.join(output, "package.json"));
   const initFile = path.join(templateDir, "init.mjs");
   const args = [initFile, meta.stack, "--name", meta.name, "--target", output];
-  // Bản template cũ chưa có --slug thì truyền vào sẽ lỗi.
+  // Older template versions have no --slug; passing it would fail.
   const initSource = readFileSync(initFile, "utf8");
   if (meta.slug && initSource.includes("slug: {")) args.push("--slug", meta.slug);
-  // Không có owner trong meta (dự án dựng trước khi có CODEOWNERS) thì init tự hỏi gh như lần dựng mới.
+  // No owner in meta (project created before CODEOWNERS existed): init asks gh, like for a new project.
   if (meta.owner && initSource.includes("owner: {")) args.push("--owner", meta.owner);
   execFileSync(process.execPath, args, { cwd: output, stdio: "pipe" });
 }
 
 const read = (file) => (existsSync(file) ? readFileSync(file) : null);
 
-/** Gộp một file; trả về loại kết quả để báo cáo. */
+/** Merges one file; returns the kind of result for the report. */
 function mergeFile({ relative, project, baseOut, newOut }) {
   const target = path.join(project, relative);
   const [mine, base, next] = [target, path.join(baseOut, relative), path.join(newOut, relative)].map(read);
@@ -109,7 +115,7 @@ function mergeFile({ relative, project, baseOut, newOut }) {
     return "added";
   }
   if (mine.equals(next)) return "same";
-  // Template không đổi file này giữa hai phiên bản: phần khác là tùy biến của dự án, giữ nguyên.
+  // The template did not change this file between the two versions: any difference is the project's own, keep it.
   if (base?.equals(next)) return "same";
   if (REGISTERS.has(relative)) {
     const merged = mergeRegister(mine.toString("utf8"), next.toString("utf8"));
@@ -128,26 +134,26 @@ function mergeFile({ relative, project, baseOut, newOut }) {
     return "updated";
   }
   if (next.includes(0) || mine.includes(0)) return "conflict";
-  // Không có bản gốc (file template mới mà dự án đã có sẵn) thì gộp với gốc rỗng: mọi khác biệt đều là xung đột.
+  // No base (a new template file the project already has): merge against an empty base, so every difference is a conflict.
   const baseFile = base ? path.join(baseOut, relative) : path.join(baseOut, ".empty");
   if (!base) writeFileSync(baseFile, "");
   const result = spawnSync("git", [
     "merge-file",
     "-L",
-    "dự án",
+    "project",
     "-L",
-    "template cũ",
+    "old template",
     "-L",
-    "template mới",
+    "new template",
     target,
     baseFile,
     path.join(newOut, relative),
   ]);
-  if (result.status === null || result.status < 0) fail(`git merge-file lỗi ở ${relative}`);
+  if (result.status === null || result.status < 0) fail(`git merge-file failed on ${relative}`);
   return result.status === 0 ? "merged" : "conflict";
 }
 
-/** Ghi lại file văn bản qua `transform`; trả về true nếu nội dung đổi. File nhị phân bỏ qua. */
+/** Rewrites a text file through `transform`; returns true if the content changed. Binary files are skipped. */
 function rewrite(file, transform) {
   const buffer = readFileSync(file);
   if (buffer.includes(0)) return false;
@@ -159,10 +165,11 @@ function rewrite(file, transform) {
 }
 
 /**
- * Dự án dựng từ bản template còn tên tiếng Việt (docs/10-nhat-ky-yeu-cau.md, skill dac-ta, mã YC/NV…): đổi sang tên
- * mới theo renames.mjs, ở cả dự án lẫn bản template cũ đã dựng (baseOut), để gộp ba bên so cùng đường dẫn và cùng
- * nội dung. File do template cung cấp đổi mọi tên; file riêng của dự án chỉ đổi đường dẫn đầy đủ và mã có số (tên ngắn
- * như "bao-mat" có thể là route của app). Bản template cũ đã dùng tên mới thì không làm gì.
+ * Projects created while the template still had Vietnamese names (docs/10-nhat-ky-yeu-cau.md, the dac-ta skill, YC/NV
+ * codes…): moves them to the new names per renames.mjs, both in the project and in the rendered old template (baseOut),
+ * so the three-way merge compares the same paths and contents. Template files get every rename; the project's own files
+ * only get full paths and numbered codes (a short name like "bao-mat" may be an app route). Does nothing if the old
+ * template version already uses the new names.
  * @returns {{ moved: string[], edited: string[] }}
  */
 export function migrateNames({ project, baseOut, meta }) {
@@ -198,8 +205,8 @@ export function migrateNames({ project, baseOut, meta }) {
 }
 
 /**
- * Trạng thái tiếng Việt trong bảng của dự án (docs/10, docs/14, bảng ADR) sang tiếng Anh. Chạy cả khi tên file đã mới:
- * dự án cập nhật lên bản đã đổi tên nhưng chưa dịch vẫn còn trạng thái cũ. Không có trạng thái cũ thì không đổi gì.
+ * Vietnamese statuses in the project's tables (docs/10, docs/14, the ADR table) to English. Also runs when file names are
+ * already new: a project updated to the renamed but untranslated version still has old statuses. No old status, no change.
  */
 function migrateStatuses(project) {
   const files = git(["ls-files"], project).split("\n").filter(Boolean);
@@ -207,18 +214,18 @@ function migrateStatuses(project) {
   return { moved: [], edited };
 }
 
-/** Tách một sổ lỗi dạng bảng ở `root` thành file <MÃ>.md. Trả về tên các file, rỗng nếu sổ không ở dạng bảng. */
+/** Splits a table-style book in `root` into <CODE>.md files. Returns the file names, empty if the book is not a table. */
 function splitBook(root, { page, dir }) {
   const pageFile = path.join(root, page);
   const target = path.join(root, dir);
-  // Đã có thư mục là đã chuyển rồi: dòng bảng còn sót (nếu có) do check-docs báo, không đụng tới.
+  // The folder exists, so it was already converted: check-docs reports any leftover table row, leave it alone.
   if (!existsSync(pageFile) || existsSync(target)) return [];
   const { entries, rest } = splitTables(readFileSync(pageFile, "utf8"));
   if (!entries.length) return [];
   mkdirSync(target, { recursive: true });
   const names = new Set();
   for (const { id, content } of entries) {
-    // Dự án lỡ đánh trùng mã: vẫn giữ đủ mỗi lỗi một file (W6-2.md), check-docs báo tên sai để đánh lại số.
+    // The project reused a code by mistake: still one file per issue (W6-2.md); check-docs flags the name to renumber.
     let name = `${id}.md`;
     for (let copy = 2; names.has(name); copy++) name = `${id}-${copy}.md`;
     names.add(name);
@@ -229,8 +236,8 @@ function splitBook(root, { page, dir }) {
 }
 
 /**
- * Tách bảng ở cả bản template cũ đã dựng lẫn dự án, để từng lỗi được gộp ba bên như file thường: lỗi dự án tự thêm hay
- * đã sửa giữ nguyên. Chạy sau migrateNames (sổ đã mang tên mới).
+ * Splits the tables in both the rendered old template and the project, so each issue is three-way merged like a normal
+ * file: issues the project added or edited are kept. Runs after migrateNames (the books already have their new names).
  */
 function splitBooks({ project, baseOut, newOut, ownFiles }) {
   for (const book of BOOKS) {
@@ -238,12 +245,12 @@ function splitBooks({ project, baseOut, newOut, ownFiles }) {
     const base = new Set(splitBook(baseOut, book));
     if (!base.size) continue;
     const mine = splitBook(project, book);
-    const own = mine.filter((name) => !base.has(name)).join(", ") || "không có";
-    console.log(`Tách ${book.page} thành ${mine.length} file trong ${book.dir}/ (dự án tự thêm: ${own})`);
+    const own = mine.filter((name) => !base.has(name)).join(", ") || "none";
+    console.log(`Split ${book.page} into ${mine.length} files in ${book.dir}/ (added by the project: ${own})`);
   }
 }
 
-/** Lỗi trong sổ mà dự án đã xóa (bản gốc có, dự án không): không thêm lại ở mỗi lần cập nhật. */
+/** An issue the project deleted (in the base, not in the project): do not add it back on every update. */
 const isDeletedEntry = ({ relative, project, baseOut }) =>
   BOOKS.some(({ dir }) => relative.startsWith(`${dir}/`)) &&
   existsSync(path.join(baseOut, relative)) &&
@@ -252,21 +259,23 @@ const isDeletedEntry = ({ relative, project, baseOut }) =>
 function printMigration({ moved, edited }) {
   if (!moved.length && !edited.length) return;
   console.log(
-    `\nĐổi sang tên tiếng Anh (renames.mjs): ${moved.length} file đổi tên, ${edited.length} file sửa chỗ nhắc tên cũ.`,
+    `\nMoved to English names (renames.mjs): ${moved.length} files renamed, ${edited.length} files with old names updated.`,
   );
   for (const line of moved) console.log(`  ${line}`);
-  console.log("  Mã YC-/NV- trong code đã thành REQ-/BR-. Chạy lại scripts/protect-branches.mjs để đổi tên ruleset.");
+  console.log(
+    "  YC-/NV- codes in the code are now REQ-/BR-. Rerun scripts/protect-branches.mjs to rename the ruleset.",
+  );
 }
 
 function update({ target, from }) {
   const project = path.resolve(target);
   if (git(["status", "--porcelain"], project))
-    fail("Dự án còn thay đổi chưa commit. Commit trước để xem diff sau khi cập nhật.");
+    fail("The project has uncommitted changes. Commit first so you can review the diff after updating.");
   const meta = readMeta(project);
   const baseCommit = resolveBase({ from, meta });
   const newCommit = git(["rev-parse", "HEAD"]);
   if (git(["status", "--porcelain"]))
-    console.log("! Template có thay đổi chưa commit: dùng bản trong thư mục làm việc.");
+    console.log("! The template has uncommitted changes: using the working tree version.");
 
   const work = mkdtempSync(path.join(os.tmpdir(), "template-update-"));
   try {
@@ -290,7 +299,7 @@ function update({ target, from }) {
     }
 
     const newMeta = { ...meta, version: newCommit, tree: git(["rev-parse", "HEAD^{tree}"]) };
-    // Giữ thứ tự khóa như init ghi, để diff chỉ thấy đúng giá trị đổi.
+    // Keep the key order init writes, so the diff only shows the changed values.
     const ordered = { version: newMeta.version, tree: newMeta.tree, ...newMeta };
     writeFileSync(path.join(project, TEMPLATE_META_FILE), `${JSON.stringify(ordered, null, 2)}\n`);
     printMigration(migration);
@@ -301,49 +310,51 @@ function update({ target, from }) {
   }
 }
 
-/** Kiểm tra lõi chạy trong CI của dự án (tests.yml). Bản mới có thể thêm luật mà code cũ chưa đạt: báo ngay ở đây
- *  để sửa trong cùng lần cập nhật, thay vì bất ngờ thấy CI đỏ ở PR tính năng kế tiếp. */
+/**
+ * Core checks that run in the project's CI (tests.yml). A new version may add rules the old code does not meet yet: report
+ * it here so it is fixed in the same update, instead of a surprise red CI on the next feature PR.
+ */
 const PROJECT_CHECKS = ["scripts/check-docs.mjs", "scripts/check-boundaries.mjs"];
 const CHECK_TIMEOUT_MS = 60_000;
 
 function printProjectChecks(project) {
   const results = PROJECT_CHECKS.filter((script) => existsSync(path.join(project, script))).map((script) => {
     const result = spawnSync(process.execPath, [script], { cwd: project, encoding: "utf8", timeout: CHECK_TIMEOUT_MS });
-    // Không chạy được (quá giờ, lỗi spawn) thì nói rõ, để không lẫn với lỗi luật.
+    // Could not run (timeout, spawn error): say so, so it is not mistaken for a rule violation.
     const output = result.error
-      ? `Không chạy được: ${result.error.message}`
+      ? `Could not run: ${result.error.message}`
       : `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
     return { script, ok: result.status === 0, output };
   });
   if (!results.length) return;
-  console.log("\nKiểm tra của dự án với luật mới (CI chạy các kiểm tra này trên mọi PR):");
+  console.log("\nProject checks against the new rules (CI runs them on every PR):");
   for (const { script, ok, output } of results)
-    console.log(`  ${ok ? "OK  " : "LỖI "} ${script}\n    ${output.replaceAll("\n", "\n    ")}`);
+    console.log(`  ${ok ? "OK    " : "FAILED"} ${script}\n    ${output.replaceAll("\n", "\n    ")}`);
   if (results.some(({ ok }) => !ok))
     console.log(
-      "  Sửa các lỗi trên trong cùng lần cập nhật (thường là thêm README.md và dòng bản đồ cho thư mục tính năng).",
+      "  Fix the errors above in this same update (usually: add a README.md and a map row for a feature folder).",
     );
 }
 
 function printReport({ report, baseCommit, newCommit }) {
   const labels = {
-    added: "Thêm mới",
-    updated: "Nhận bản mới (dự án chưa sửa)",
-    merged: "Gộp ba bên, không xung đột",
-    conflict: "XUNG ĐỘT: sửa tay chỗ <<<<<<< … >>>>>>>",
-    removed: "Template đã bỏ (xem có nên xóa ở dự án)",
+    added: "Added",
+    updated: "Took the new version (not changed by the project)",
+    merged: "Three-way merged, no conflict",
+    conflict: "CONFLICT: fix the <<<<<<< … >>>>>>> places by hand",
+    removed: "Removed from the template (check whether the project should delete them)",
   };
-  console.log(`Cập nhật template ${baseCommit.slice(0, 7)} → ${newCommit.slice(0, 7)}`);
+  console.log(`Template update ${baseCommit.slice(0, 7)} → ${newCommit.slice(0, 7)}`);
   for (const [kind, label] of Object.entries(labels)) {
     if (report[kind].length) console.log(`\n${label} (${report[kind].length}):\n  ${report[kind].join("\n  ")}`);
   }
-  console.log("\nTiếp theo: git diff → sửa xung đột → format → commands.check → commit.");
+  console.log("\nNext: git diff → fix conflicts → format → commands.check → commit.");
 }
 
 function main() {
   const { values } = parseArgs({ options: { target: { type: "string" }, from: { type: "string" } } });
   try {
-    if (!values.target) fail("Thiếu --target <thư mục dự án>.");
+    if (!values.target) fail("Missing --target <project folder>.");
     update({ target: values.target, from: values.from });
   } catch (error) {
     if (!(error instanceof InitError)) throw error;

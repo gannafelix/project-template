@@ -1,144 +1,144 @@
-# Bảo mật khi triển khai (stack nextjs-cloudflare)
+# Security in implementation (stack nextjs-cloudflare)
 
-> Nguyên tắc chung (không tin client, mặc định từ chối, quyền tối thiểu, thất bại thì đóng, dữ liệu cá nhân, ứng phó sự cố) ở `docs/13-security-standards.md`. Tài liệu này ghi cách làm cụ thể trên Next.js qua vinext + Cloudflare Workers + Drizzle.
+> General principles (do not trust the client, deny by default, least privilege, fail closed, personal data, incident response) are in `docs/13-security-standards.md`. This document covers how to do it concretely on Next.js on vinext + Cloudflare Workers + Drizzle.
 
-## 1. Kiểm quyền trong Next.js
+## 1. Permission checks in Next.js
 
-- **Hàm kiểm quyền (`requireAdmin()`, `requireUser()`…) là dòng đầu tiên** của mọi trang, server action và route handler cần đăng nhập. Kể cả khi layout đã gọi: layout không bảo vệ server action, và server action gọi được trực tiếp bằng HTTP.
-- Hàm kiểm quyền đọc session và kiểm tra `role`, trạng thái khóa **ở mỗi request**, để khóa tài khoản có hiệu lực ngay ở request sau. Không bật cache session ở cookie nếu điều đó làm chậm hiệu lực của việc khóa.
-- Server action theo thứ tự: kiểm quyền → Zod → đọc DB → hàm thuần ở core → ghi trong transaction → `audit()` → `revalidatePath`.
+- **The permission check function (`requireAdmin()`, `requireUser()`…) is the first line** of every page, server action and route handler that needs login. Even when the layout already calls it: a layout does not protect server actions, and a server action can be called directly over HTTP.
+- The permission check function reads the session and checks `role` and the locked status **on every request**, so that locking an account takes effect on the very next request. Do not enable session caching in cookies if it delays the effect of the lock.
+- Server actions go in this order: check permissions → Zod → read the DB → pure function in core → write in a transaction → `audit()` → `revalidatePath`.
 
 ```ts
-// Sai: Kiểm tra quyền sau khi đã đọc dữ liệu
+// Wrong: Checking permissions after the data has been read
 export async function lockAccountAction(_prev: ActionResult | null, formData: FormData) {
   const account = await loadAccount(getDb(), String(formData.get("id")));
   // ...
 }
 
-// Đúng
+// Right
 export async function lockAccountAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const admin = await requireAdmin();
   const parsed = lockSchema.safeParse(formToObject(formData));
   if (!parsed.success) return validationFailure(parsed.error);
-  // đọc DB → core → transaction → audit(tx, { actorId: admin.id, ... }) → revalidatePath
+  // read the DB → core → transaction → audit(tx, { actorId: admin.id, ... }) → revalidatePath
 }
 ```
 
-- **Quyền sở hữu nằm trong câu SQL ghi** (`WHERE id = ? AND owner_id = ?`), kiểm tra số dòng; không tìm thấy thì báo "không tồn tại" thay vì "không có quyền" để khỏi lộ bản ghi tồn tại.
-- Server action được vinext kiểm `Origin` (chống CSRF). **Route handler tự viết** nhận `POST` từ trình duyệt thì phải có lớp chặn riêng (kiểm `Origin`, hoặc dịch vụ chống bot).
-- Nhiều app dùng chung bảng user: mỗi app một secret auth khác nhau và cookie tiền tố khác nhau, để cookie của app này không hợp lệ ở app kia. Tắt tự nối tài khoản OAuth theo email.
-- Trang có dữ liệu riêng của người đăng nhập: `force-dynamic`, `noindex`, chặn trong robots, đọc qua kết nối DB không cache.
+- **Ownership goes in the SQL write statement** (`WHERE id = ? AND owner_id = ?`), then check the number of rows; if nothing is found, report "does not exist" instead of "no permission" so as not to reveal that the record exists.
+- vinext checks the `Origin` of server actions (CSRF protection). A **hand-written route handler** that accepts `POST` from the browser must have its own guard (check `Origin`, or a bot protection service).
+- When several apps share the user table: each app has a different auth secret and a different cookie prefix, so that one app's cookie is not valid in another. Turn off automatic linking of OAuth accounts by email.
+- Pages with the logged-in user's private data: `force-dynamic`, `noindex`, blocked in robots, read through the uncached DB connection.
 
-## 2. Đầu vào
+## 2. Input
 
-- **Mọi input qua Zod**: form, body JSON của route, tham số server action (kể cả action nhận `string`).
-- **Mọi chuỗi có `.max(...)`** với hằng số có tên. Chuỗi không giới hạn làm Worker tốn CPU.
-- **Tham số URL** đọc an toàn, giá trị lạ thì bỏ qua chứ không lỗi 500:
+- **Every input goes through Zod**: forms, JSON bodies of routes, server action parameters (including actions that take a `string`).
+- **Every string has `.max(...)`** with a named constant. Unbounded strings cost the Worker CPU.
+- **URL parameters** are read safely; unexpected values are ignored instead of causing a 500 error:
 
 ```ts
-// Sai
+// Wrong
 const q = searchParams.q as string;
 const page = Number(searchParams.trang);
 
-// Đúng
+// Right
 const q = firstParam(searchParams.q)?.slice(0, MAX_PARAM_LENGTH);
-const page = parsePage(searchParams.trang); // giới hạn 1..MAX_PAGE
+const page = parsePage(searchParams.trang); // limited to 1..MAX_PAGE
 ```
 
-- Id kiểm bằng `z.uuid()` trước khi đụng tới DB. Không tin ô ẩn: mọi id, trạng thái, giá gửi từ form kiểm lại với DB.
+- Check ids with `z.uuid()` before touching the DB. Do not trust hidden fields: every id, status and price sent from a form is checked again against the DB.
 
-## 3. Đầu ra và XSS
+## 3. Output and XSS
 
-- React tự escape JSX. **Không `dangerouslySetInnerHTML`** (ESLint chặn), trừ component JSON-LD duy nhất dùng hàm serialize escape `<`.
-- Không render URL người dùng nhập thành `href`/`src` khi chưa chuẩn hóa ở core (chỉ `http:`/`https:`, có tên miền); hiển thị với `rel="nofollow ugc noopener noreferrer"`. Không bao giờ để lọt `javascript:`.
-- Tệp tải lên: kiểm cỡ và **loại thật theo byte đầu**, khớp Content-Type khai báo. Lưu R2 với khóa ngẫu nhiên, DB chỉ giữ khóa. Tệp chỉ admin được xem thì không bao giờ phục vụ qua app công khai, kèm CSP `sandbox`.
-- **Props của Server Component có thể nằm trong payload RSC.** Dữ liệu nhạy cảm không được chọn vào truy vấn trang công khai; văn bản cần che thì che ngay sau khi đọc từ DB, trước khi tới component.
-- Phản hồi nhạy cảm đặt `Cache-Control: no-store`.
+- React escapes JSX itself. **No `dangerouslySetInnerHTML`** (ESLint blocks it), except in the single JSON-LD component that uses a serialize function escaping `<`.
+- Do not render a user-entered URL as `href`/`src` before it is normalized in core (only `http:`/`https:`, with a domain); display it with `rel="nofollow ugc noopener noreferrer"`. Never let `javascript:` through.
+- Uploaded files: check the size and the **real type by the first bytes**, matching the declared Content-Type. Store them in R2 under a random key; the DB keeps only the key. Files only admins may view are never served through the public app, and come with a CSP `sandbox`.
+- **Props of a Server Component may end up in the RSC payload.** Sensitive data must not be selected in public page queries; text that needs masking is masked right after it is read from the DB, before it reaches a component.
+- Sensitive responses set `Cache-Control: no-store`.
 
-## 4. Header bảo mật và CSP
+## 4. Security headers and CSP
 
-Header đặt qua `headers()` trong `apps/<app>/next.config.ts` (đổi file này phải khởi động lại dev server):
+Headers are set through `headers()` in `apps/<app>/next.config.ts` (changing this file requires restarting the dev server):
 
-| Header                      | Giá trị gợi ý                                      | Ghi chú                                 |
-| --------------------------- | -------------------------------------------------- | --------------------------------------- |
-| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`              | Hoặc bật HSTS trên dashboard Cloudflare |
-| `X-Content-Type-Options`    | `nosniff`                                          |                                         |
-| `Referrer-Policy`           | `strict-origin-when-cross-origin`                  |                                         |
-| `X-Frame-Options`           | `DENY` (admin), `SAMEORIGIN` (công khai)           | Admin bắt buộc: chống clickjacking      |
-| `Permissions-Policy`        | `camera=(), microphone=(), geolocation=()`         |                                         |
-| `Content-Security-Policy`   | Dựng bằng một hàm thuần ở core (`csp.ts`), có test | Xem mục 4.1                             |
+| Header                      | Suggested value                                     | Notes                                      |
+| --------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`               | Or enable HSTS on the Cloudflare dashboard |
+| `X-Content-Type-Options`    | `nosniff`                                           |                                            |
+| `Referrer-Policy`           | `strict-origin-when-cross-origin`                   |                                            |
+| `X-Frame-Options`           | `DENY` (admin), `SAMEORIGIN` (public)               | Mandatory for admin: prevents clickjacking |
+| `Permissions-Policy`        | `camera=(), microphone=(), geolocation=()`          |                                            |
+| `Content-Security-Policy`   | Built by a pure function in core (`csp.ts`), tested | See section 4.1                            |
 
 ### 4.1 CSP
 
-- **App render theo request (admin, khu vực đăng nhập): nonce riêng từng request.** Đặt trong `proxy.ts` (middleware): `script-src 'nonce-…' 'strict-dynamic'`, không `unsafe-inline`. Proxy đặt CSP vào **header của request** để vinext gắn đúng nonce cho mọi script của nó, và vào response cho trình duyệt.
-- **App có trang cache ISR: CSP tĩnh, không nonce, có chủ đích.** Trang ISR dùng chung một bản HTML cho mọi người, nonce phải khác từng request nên không dùng được; bật nonce sẽ buộc mọi trang render động. Khi đó cho phép script inline nhưng chỉ từ chính tên miền và các dịch vụ đã liệt kê. Vẫn chặn: script ngoài lạ, `object`, đổi `<base>`, gửi form ra ngoài, `connect-src` tới host lạ, iframe lạ.
-- Dev server thêm `unsafe-eval` và websocket HMR; bản build thêm `upgrade-insecure-requests`.
-- Font tự host (`next/font`) thì không cần mở `fonts.googleapis.com` / `fonts.gstatic.com`.
-- Thêm dịch vụ ngoài (script, iframe, API gọi từ trình duyệt) thì thêm host vào tùy chọn CSP. Có test e2e bắt lỗi vi phạm CSP trên các trang chính, **chạy trên bản build**.
+- **Apps rendered per request (admin, logged-in area): a separate nonce for each request.** Set it in `proxy.ts` (middleware): `script-src 'nonce-…' 'strict-dynamic'`, no `unsafe-inline`. The proxy puts the CSP in the **request headers** so that vinext attaches the correct nonce to all of its scripts, and in the response for the browser.
+- **Apps with ISR-cached pages: a static CSP, without a nonce, on purpose.** An ISR page shares one HTML copy between everyone, while a nonce must differ per request, so it cannot be used; enabling nonces would force every page to render dynamically. In that case inline scripts are allowed, but scripts may only come from the site's own domain and the listed services. Still blocked: unknown external scripts, `object`, changing `<base>`, submitting forms to other sites, `connect-src` to unknown hosts, unknown iframes.
+- The dev server adds `unsafe-eval` and the HMR websocket; the production build adds `upgrade-insecure-requests`.
+- With self-hosted fonts (`next/font`) there is no need to open `fonts.googleapis.com` / `fonts.gstatic.com`.
+- When adding an external service (script, iframe, API called from the browser), add its host to the CSP options. There is an e2e test that catches CSP violations on the main pages, **run on the production build**.
 
-## 5. Secret của Workers
+## 5. Workers secrets
 
-- Secret **chỉ** ở `.dev.vars` (local) hoặc `wrangler secret put <TÊN>` (production). Khai báo trong `cloudflare.config.ts` bằng `bindings.secret()`, đọc qua `env` của `cloudflare:workers`. Giá trị không bí mật dùng `bindings.text(...)`.
-- **Không bao giờ** đặt secret trong code, comment, log, query string, thông báo lỗi, ảnh chụp màn hình hay commit.
-- `.gitignore` chặn `.env*` và `.dev.vars*` (trừ `.env.example`, `.dev.vars.example` chỉ chứa giá trị giả hoặc khóa thử công khai).
-- Tạo salt và khóa bằng `openssl rand -base64 32`. CI tạo secret dùng một lần cho mỗi job, không lưu ở đâu.
-- Khóa dịch vụ ngoài lưu trong DB (nếu cần đổi không deploy lại) thì mã hóa AES-GCM bằng khóa ở env, tên khóa làm dữ liệu xác thực kèm (AAD); trang quản trị chỉ hiện `••••1234`.
-- Secret mới: thêm vào `.dev.vars.example` với giá trị giả trong cùng PR.
-- Lộ secret: `wrangler secret put` giá trị mới, deploy lại. Lộ trong commit thì thay secret là bắt buộc; xóa khỏi lịch sử Git không thay thế được.
+- Secrets live **only** in `.dev.vars` (local) or `wrangler secret put <NAME>` (production). Declare them in `cloudflare.config.ts` with `bindings.secret()`, read them through `env` of `cloudflare:workers`. Non-secret values use `bindings.text(...)`.
+- **Never** put a secret in code, comments, logs, query strings, error messages, screenshots or commits.
+- `.gitignore` blocks `.env*` and `.dev.vars*` (except `.env.example`, `.dev.vars.example`, which contain only fake values or public test keys).
+- Create salts and keys with `openssl rand -base64 32`. CI creates single-use secrets for each job and stores them nowhere.
+- External service keys stored in the DB (if they must change without a redeploy) are encrypted with AES-GCM using a key in env, with the key's name as additional authenticated data (AAD); the admin page shows only `••••1234`.
+- New secret: add it to `.dev.vars.example` with a fake value in the same PR.
+- Leaked secret: `wrangler secret put` a new value, deploy again. If it leaked in a commit, replacing the secret is mandatory; removing it from Git history is not a substitute.
 
-## 6. Chống lạm dụng và rate limit
+## 6. Abuse prevention and rate limits
 
-- IP lấy từ `cf-connecting-ip`. **Không bao giờ** tin `X-Forwarded-For` hay `X-Real-IP`.
-- IP và user agent lưu dạng **HMAC-SHA256 có salt bí mật**. Giới hạn theo IP với IPv6 thì tính theo **dải /64** (một máy được cấp cả dải).
-- **Không đếm trong bộ nhớ** để giới hạn: mỗi request có thể chạy ở isolate khác. Hai cách:
+- Take the IP from `cf-connecting-ip`. **Never** trust `X-Forwarded-For` or `X-Real-IP`.
+- Store IPs and user agents as **HMAC-SHA256 with a secret salt**. For IPv6, IP-based limits count by **/64 range** (one machine is given the whole range).
+- **Do not count in memory** for limits: each request may run in a different isolate. Two ways:
 
-| Cách                                   | Dùng khi                                       | Lưu ý                                                                                              |
-| -------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| **Binding Rate Limiting của Workers**  | Chặn dồn dập ngắn hạn (mỗi phút), không ghi DB | Chu kỳ chỉ 10 hoặc 60 giây, cửa sổ cố định: quanh ranh giới phút có thể lọt tới khoảng 2 × hạn mức |
-| **Đếm dòng trong DB** (theo IP đã băm) | Giới hạn theo giờ, theo ngày                   | Cần index `(ip_hash, created_at)`; gộp nhiều cửa sổ trong một câu `count(*) filter (where ...)`    |
+| Way                                        | Use when                                         | Notes                                                                                                                          |
+| ------------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Workers Rate Limiting binding**          | Blocking short bursts (per minute), no DB writes | The period is only 10 or 60 seconds, with a fixed window: around the minute boundary up to about 2 × the limit can get through |
+| **Counting rows in the DB** (by hashed IP) | Limits per hour, per day                         | Needs an index `(ip_hash, created_at)`; combine several windows in one query `count(*) filter (where ...)`                     |
 
-- Binding khai báo trong `cloudflare.config.ts`, mỗi loại hành động một binding (ví dụ `VIEW_LIMITER`, `ERROR_REPORT_LIMITER`).
-- Thư viện auth: lưu bộ đếm giới hạn đăng nhập trong DB, không trong bộ nhớ.
-- Hành động công khai có ghi hoặc lộ dữ liệu: thêm dịch vụ chống bot kiểm token **ở server**, token dùng một lần, lỗi mạng thì coi như không qua. Khóa thử chỉ ở local và CI.
-- Thông báo cho người ngoài khi chạm luật chặn thì chung chung, không nói trúng luật nào.
-- Endpoint công khai mới phải trả lời được: ai gọi được, bao nhiêu lần, gọi dồn dập thì sao, có cần chống bot không.
-- Test bộ giới hạn theo thời gian thì kiểm theo khoảng [hạn mức, 2 × hạn mức], không so đúng một số.
+- Bindings are declared in `cloudflare.config.ts`, one binding per kind of action (for example `VIEW_LIMITER`, `ERROR_REPORT_LIMITER`).
+- Auth library: store the login limit counter in the DB, not in memory.
+- Public actions that write or reveal data: add a bot protection service that verifies the token **on the server**; tokens are single-use, and a network error counts as not passed. Test keys only locally and in CI.
+- Messages to outsiders who hit a blocking rule are generic and do not say which rule.
+- A new public endpoint must be able to answer: who can call it, how many times, what happens under a burst of calls, does it need bot protection.
+- A test for a time-based limiter checks the range [limit, 2 × limit]; it does not compare with one exact number.
 
-## 7. Log, giám sát, che dữ liệu cá nhân
+## 7. Logs, monitoring, masking personal data
 
-- **Không bao giờ ghi vào log**: dữ liệu cá nhân, IP thô, user agent thô, token, cookie, header `Authorization`, secret.
-- **Đối tượng lỗi của Drizzle** (`DrizzleQueryError`) có message `Failed query: ... params: ...`, **chứa giá trị tham số**. Log lỗi DB chỉ ghi tên lỗi và mã SQLSTATE:
+- **Never log**: personal data, raw IPs, raw user agents, tokens, cookies, `Authorization` headers, secrets.
+- **Drizzle error objects** (`DrizzleQueryError`) have the message `Failed query: ... params: ...`, which **contains parameter values**. When logging a DB error, record only the error name and the SQLSTATE code:
 
 ```ts
-// Sai
+// Wrong
 console.error("createOrderAction failed", error);
-// Đúng
+// Right
 console.error("createOrderAction failed", error instanceof Error ? error.name : "unknown");
 ```
 
-- **Che log do framework tự in** (ví dụ `[vinext] Server error:`): trong `register()` của `instrumentation.ts` (và đầu `worker/index.ts` cho cron), bọc `console.error` / `console.warn` để mọi tham số đi qua một hàm thuần ở core: bỏ tham số SQL, `cause`/`detail`, che email, dãy số, uuid.
-- **Báo lỗi lên dịch vụ giám sát** qua `onRequestError` của `instrumentation.ts` (lỗi trang, server action, route handler). Chỉ gửi: tên lỗi, thông điệp đã che, stack, mẫu route (`/san-pham/[slug]`), method. Không gửi IP, cookie, header, query, body, đường dẫn thật. DSN để trống thì không gửi.
-- Lỗi phía trình duyệt: gửi về một route cùng origin (`POST /api/loi`) thay vì gọi thẳng dịch vụ giám sát, để DSN không lộ và CSP giữ `connect-src 'self'`. Route đó chỉ nhận cùng origin, có rate limit binding, giới hạn kích thước thân (theo Content-Length và dừng đọc khi vượt), che dữ liệu như lỗi server.
-- Sự kiện cần cảnh báo ghi dạng JSON một dòng không có dữ liệu cá nhân (ví dụ `{"event":"rate_limited","reason":"burst"}`), rồi đặt cảnh báo trên Workers Logs.
-- Bật Workers Logs / Observability cho mọi Worker khi deploy.
+- **Mask logs printed by the framework itself** (for example `[vinext] Server error:`): in `register()` of `instrumentation.ts` (and at the top of `worker/index.ts` for cron), wrap `console.error` / `console.warn` so that every argument goes through a pure function in core: drop SQL parameters, `cause`/`detail`, mask emails, digit sequences, uuids.
+- **Report errors to the monitoring service** through `onRequestError` of `instrumentation.ts` (errors in pages, server actions, route handlers). Send only: the error name, the masked message, the stack, the route pattern (`/san-pham/[slug]`), the method. Do not send the IP, cookies, headers, query, body or the real path. If the DSN is empty, nothing is sent.
+- Browser errors: send them to a same-origin route (`POST /api/loi`) instead of calling the monitoring service directly, so the DSN is not exposed and the CSP keeps `connect-src 'self'`. That route accepts only same-origin requests, has a rate limit binding, limits the body size (by Content-Length, and stops reading when exceeded), and masks data the same way as server errors.
+- Events that need an alert are logged as one-line JSON without personal data (for example `{"event":"rate_limited","reason":"burst"}`); then set up an alert on Workers Logs.
+- Enable Workers Logs / Observability for every Worker when deploying.
 
-## 8. Phụ thuộc và CI
+## 8. Dependencies and CI
 
-- `pnpm install --frozen-lockfile` ở CI; lockfile luôn được commit và review.
-- `pnpm-workspace.yaml`: `allowBuilds` chỉ cho gói cần chạy script cài đặt (ví dụ `workerd`, `esbuild`). Đặt `minimumReleaseAge` tường minh; loại trừ phải ghi lý do trong PR.
-- Phụ thuộc gián tiếp cần vá hoặc cần một phiên bản duy nhất thì dùng `overrides` trong `pnpm-workspace.yaml`.
-- GitHub Actions: action chính chủ, ghim theo commit SHA kèm chú thích phiên bản (`@<sha> # v4.4.0`), workflow khai báo `permissions: contents: read`.
-- Quét secret trong CI (ví dụ gitleaks) trên mỗi PR và mỗi lần push.
-- Postgres local (Docker) chỉ nghe `127.0.0.1`.
+- `pnpm install --frozen-lockfile` in CI; the lockfile is always committed and reviewed.
+- `pnpm-workspace.yaml`: `allowBuilds` only for packages that need to run install scripts (for example `workerd`, `esbuild`). Set `minimumReleaseAge` explicitly; exclusions must have their reason recorded in the PR.
+- For indirect dependencies that need a patch or need a single version, use `overrides` in `pnpm-workspace.yaml`.
+- GitHub Actions: official actions, pinned by commit SHA with a version comment (`@<sha> # v4.4.0`), workflows declare `permissions: contents: read`.
+- Scan for secrets in CI (for example gitleaks) on every PR and every push.
+- Local Postgres (Docker) listens only on `127.0.0.1`.
 
-## 9. Checklist mỗi PR (phần riêng của stack)
+## 9. Checklist for every PR (stack-specific part)
 
-- [ ] Trang, server action, route mới gọi hàm kiểm quyền ở dòng đầu, hoặc kiểm chủ sở hữu trong SQL?
-- [ ] Route handler `POST` mới có kiểm `Origin` hoặc chống bot?
-- [ ] Mọi input qua Zod, chuỗi có `.max`, tham số URL lạ không gây 500?
-- [ ] Không có dữ liệu nhạy cảm trong HTML, JSON-LD, props, payload RSC, log?
-- [ ] Endpoint công khai mới có rate limit; phản hồi nhạy cảm có `no-store`?
-- [ ] Không `dangerouslySetInnerHTML` (trừ `JsonLd`), không link từ URL người dùng nhập chưa chuẩn hóa?
-- [ ] Dịch vụ ngoài mới đã thêm vào CSP?
-- [ ] Secret mới khai báo bằng `bindings.secret()` và có trong `.dev.vars.example` với giá trị giả?
-- [ ] Lỗi được log không kèm nguyên đối tượng lỗi DB?
+- [ ] Do new pages, server actions and routes call the permission check function on the first line, or check ownership in SQL?
+- [ ] Does a new `POST` route handler check `Origin` or have bot protection?
+- [ ] Does every input go through Zod, do strings have `.max`, do unexpected URL parameters not cause a 500?
+- [ ] Is there no sensitive data in HTML, JSON-LD, props, the RSC payload, logs?
+- [ ] Does a new public endpoint have a rate limit; do sensitive responses have `no-store`?
+- [ ] No `dangerouslySetInnerHTML` (except `JsonLd`), no links from user-entered URLs that have not been normalized?
+- [ ] Have new external services been added to the CSP?
+- [ ] Are new secrets declared with `bindings.secret()` and present in `.dev.vars.example` with a fake value?
+- [ ] Are errors logged without the whole DB error object?

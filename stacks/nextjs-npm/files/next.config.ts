@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import { securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
-  // Không quảng cáo framework đang dùng (docs/stack/security.md mục 5).
+  // Do not advertise the framework in use (docs/stack/security.md section 5).
   poweredByHeader: false,
   headers() {
     const mode = process.env.NODE_ENV === "development" ? "development" : "production";

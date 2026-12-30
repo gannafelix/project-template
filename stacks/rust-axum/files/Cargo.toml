@@ -15,7 +15,8 @@ tower-http = { version = "0.7.1", features = ["cors", "trace", "compression-gzip
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 
-# Quy chuẩn được chặn tự động (docs/stack/rust-standards.md): clippy chạy với -D warnings nên "warn" ở đây là lỗi ở CI.
+# Standards enforced automatically (docs/stack/rust-standards.md): clippy runs with -D warnings, so "warn" here is an
+# error in CI.
 [lints.rust]
 unsafe_code = "forbid"
 
@@ -32,6 +33,6 @@ tower = { version = "0.5.3", features = ["util"] }
 opt-level = 3
 lto = "fat"
 codegen-units = 1
-# Không dùng panic = "abort": khi đó một handler panic làm sập cả tiến trình, mọi request đang chạy đều mất.
-# Để mặc định (unwind) thì CatchPanicLayer (lib.rs) biến panic thành 500 cho riêng request đó.
+# Do not use panic = "abort": one handler panic would then bring down the whole process and lose every running request.
+# With the default (unwind), CatchPanicLayer (lib.rs) turns the panic into a 500 for that request only.
 strip = true

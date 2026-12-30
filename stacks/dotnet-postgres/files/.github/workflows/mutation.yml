@@ -1,12 +1,13 @@
 name: Mutation test
 
-# Đo test có thật sự bắt lỗi không (docs/12 mục 4): Stryker.NET cố tình sửa code của Core (đổi phép so sánh, thay giá
-# trị trả về) rồi chạy lại test; bản sửa nào test vẫn xanh ("survived") là chỗ test hở. Chậm nên chạy hằng tuần, không
-# chặn PR. Điểm dưới ngưỡng `break` trong stryker-config.json thì đỏ; báo cáo HTML ở artifact.
-# Chạy ở máy: dotnet tool restore && cd tests/Core.Tests && dotnet stryker
+# Measures whether the tests really catch bugs (docs/12 section 4): Stryker.NET deliberately changes Core's code (flips
+# comparisons, replaces return values) and reruns the tests; a change that leaves the tests green ("survived") is a gap
+# in the tests. Slow, so it runs weekly and does not block PRs. A score below the `break` threshold in
+# stryker-config.json is red; the HTML report is in the artifact.
+# Run locally: dotnet tool restore && cd tests/Core.Tests && dotnet stryker
 on:
   schedule:
-    - cron: "0 3 * * 1" # 10:00 thứ Hai giờ Việt Nam
+    - cron: "0 3 * * 1" # Monday 10:00 Vietnam time
   workflow_dispatch:
 
 permissions:
@@ -22,7 +23,8 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet tool restore
-      # Stryker đọc stryker-config.json ở thư mục đang đứng; runner "mtp" vì xUnit v3 chạy trên Microsoft Testing Platform.
+      # Stryker reads stryker-config.json from the current directory; runner "mtp" because xUnit v3 runs on Microsoft
+      # Testing Platform.
       - run: dotnet stryker
         working-directory: tests/Core.Tests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

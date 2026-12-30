@@ -1,22 +1,24 @@
-// Kiểm một stack như người dùng thật: chép template ra thư mục tạm, dựng dự án, rồi chạy install → format → check
-// lấy từ stack.json. CI của template (.github/workflows/template.yml) chạy script này cho mọi stack.
+// Tests a stack like a real user: copies the template to a temp folder, creates a project, then runs install → format →
+// check from stack.json. The template's CI (.github/workflows/template.yml) runs this script for every stack.
 //
 //   node tools/test-stack.mjs <stack> [--e2e]
 //
-// Stack chỉ áp lên dự án có sẵn (nextjs-npm) thì trước hết tạo một app bằng công cụ chính chủ (SCAFFOLDS), rồi init
-// với --target, đúng như hướng dẫn ở README.
+// A stack that only applies to an existing project (nextjs-npm) first gets an app from the official tool (SCAFFOLDS),
+// then init with --target, exactly as the README says.
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const TEMPLATE_ROOT = path.resolve(import.meta.dirname, "..");
+// Accents on purpose: the code name must come out as plain ASCII.
 const PROJECT_NAME = "Dự án thử";
-/** Không chép vào bản thử: lịch sử git và thư mục cài đặt/build của chính template. */
+/** Not copied into the test: git history and the template's own install/build folders. */
 const SKIPPED_ENTRIES = new Set([".git", "node_modules", "target", ".next"]);
 /**
- * Tạo app trống cho stack áp lên dự án có sẵn. Ghim phiên bản để kết quả không đổi theo ngày chạy. `stockFiles`: file
- * cấu hình mặc định của công cụ tạo app, xóa trước khi init để dùng bản của stack (README hướng dẫn y như vậy).
+ * Creates an empty app for stacks applied to an existing project. The version is pinned so results do not change by date.
+ * `stockFiles`: default configs from the scaffolding tool, deleted before init so the stack's versions are used (the
+ * README says the same).
  */
 const SCAFFOLDS = {
   "nextjs-npm": {
@@ -30,7 +32,7 @@ function run(command, cwd) {
   console.log(`\n$ ${command}`);
   const result = spawnSync(command, { cwd, stdio: "inherit", shell: true });
   if (result.status !== 0) {
-    console.error(`Lệnh lỗi (mã ${result.status ?? "?"}): ${command}`);
+    console.error(`Command failed (code ${result.status ?? "?"}): ${command}`);
     process.exit(1);
   }
 }
@@ -62,15 +64,15 @@ function createProject(stack) {
 
 const stack = process.argv[2];
 if (!stack) {
-  console.error("Cách dùng: node tools/test-stack.mjs <stack>");
+  console.error("Usage: node tools/test-stack.mjs <stack>");
   process.exit(1);
 }
 
 const project = createProject(stack);
 const { commands } = JSON.parse(readFileSync(path.join(project, "stack.json"), "utf8"));
-// --e2e: chạy cả test e2e (cần Chrome; stack có e2e không cần dịch vụ ngoài như DB).
-// stopCheck: lệnh hook Stop của Claude Code chạy; kiểm ở đây để lệnh khai báo sai không làm agent kẹt.
+// --e2e: also run the e2e tests (needs Chrome; only for stacks whose e2e needs no external service such as a DB).
+// stopCheck: the command Claude Code's Stop hook runs; tested here so a wrong command never leaves an agent stuck.
 const steps = [commands.install, commands.format, commands.check, commands.stopCheck];
 if (process.argv.includes("--e2e")) steps.push(commands.e2e);
 for (const step of steps.filter(Boolean)) run(step, project);
-console.log(`\nStack ${stack}: dựng, format và check đều xanh (${project})`);
+console.log(`\nStack ${stack}: create, format and check are all green (${project})`);

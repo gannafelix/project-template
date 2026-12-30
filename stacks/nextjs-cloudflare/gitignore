@@ -8,6 +8,6 @@ dist/
 .screenshots/
 playwright-report/
 *.tsbuildinfo
-# Mutation test (Stryker): thư mục làm việc tạm và báo cáo
+# Mutation test (Stryker): temporary working folder and reports
 .stryker-tmp/
 reports/

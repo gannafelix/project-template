@@ -1,6 +1,6 @@
-/* Token màu và chữ dùng chung cho các app. Import sau "tailwindcss" trong globals.css của app.
-   Thêm màu mới: khai báo biến ở :root, rồi đăng ký --color-<tên> trong @theme inline, nếu không class Tailwind sẽ
-   lặng lẽ không có tác dụng. Component chỉ dùng token (bg-brand, text-ink-muted…); ESLint chặn màu thô. */
+/* Color and font tokens shared by the apps. Import after "tailwindcss" in the app's globals.css.
+   To add a color: declare the variable in :root, then register --color-<name> in @theme inline, otherwise the Tailwind
+   class silently has no effect. Components use only tokens (bg-brand, text-ink-muted…); ESLint blocks raw colors. */
 
 :root {
   --brand: #1d4ed8;

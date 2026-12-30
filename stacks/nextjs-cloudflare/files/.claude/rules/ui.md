@@ -6,17 +6,17 @@ paths:
   - "packages/theme/**"
 ---
 
-# Khi sửa giao diện
+# When changing the UI
 
-Chi tiết: `docs/stack/frontend-standards.md`, `docs/stack/seo-standards.md`, `docs/stack/performance-standards.md`.
+Details: `docs/stack/frontend-standards.md`, `docs/stack/seo-standards.md`, `docs/stack/performance-standards.md`.
 
-- Server Component là mặc định. `"use client"` chỉ đặt ở lá. File `"use client"` chỉ export component.
-- Không fetch trong `useEffect`. Đọc ở Server Component, ghi qua server action.
-- Bộ lọc, tìm kiếm, phân trang nằm trên URL. Không dùng thư viện state toàn cục.
-- Phân tầng: `components/ui` (shadcn) → `components/` → `features/*/components` → `app/**/page.tsx`. Tầng dưới không import tầng trên.
-- Component khoảng 200 dòng, khoảng 7 props. Biến thể dùng `cva`, không nhiều props boolean. Ưu tiên composition.
-- Form: `useActionState` + server action + Zod, hiện lỗi từng ô, nút có trạng thái đang gửi. Thao tác nguy hiểm có hộp xác nhận.
-- Chỉ dùng token màu (`bg-brand`, `text-ink-muted`…). ESLint chặn màu mặc định của Tailwind và mã hex.
-- Mọi màn hình có đủ 4 trạng thái: đang tải, trống, lỗi, có dữ liệu.
-- Chữ hiển thị nằm trong `apps/<app>/content/vi.ts` (`TEXT`). File client chỉ import nhóm chữ mình dùng, không import cả `TEXT`.
-- Không `dangerouslySetInnerHTML` (trừ component JSON-LD đã escape).
+- Server Components are the default. Put `"use client"` only at the leaves. `"use client"` files export only components.
+- Do not fetch in `useEffect`. Read in Server Components, write through server actions.
+- Filters, search, pagination live in the URL. Do not use a global state library.
+- Layers: `components/ui` (shadcn) → `components/` → `features/*/components` → `app/**/page.tsx`. A lower layer does not import a higher layer.
+- Components are about 200 lines, about 7 props. Use `cva` for variants, not many boolean props. Prefer composition.
+- Forms: `useActionState` + server action + Zod, show errors per field, the button has a submitting state. Dangerous operations have a confirmation dialog.
+- Use only color tokens (`bg-brand`, `text-ink-muted`…). ESLint blocks Tailwind's default colors and hex codes.
+- Every screen has all 4 states: loading, empty, error, with data.
+- User-facing text lives in `apps/<app>/content/vi.ts` (`TEXT`). Client files import only the text groups they use, not the whole `TEXT`.
+- No `dangerouslySetInnerHTML` (except an escaped JSON-LD component).

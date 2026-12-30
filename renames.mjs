@@ -1,9 +1,9 @@
-// Bảng đổi tên tiếng Việt → tiếng Anh (file, thư mục, skill, lệnh, nhãn, mã). Một nguồn cho hai việc:
-//   - đổi tên trong chính repo template (một lần);
-//   - update.mjs chuyển dự án đã dựng từ bản cũ sang tên mới (đổi tên file, sửa chỗ nhắc tới tên cũ).
-// Đường dẫn ở đây là đường dẫn trong DỰ ÁN (sau init), không phải trong template.
+// Rename table, Vietnamese → English (files, folders, skills, commands, labels, codes). One source for two jobs:
+//   - renaming within the template repo itself (once);
+//   - update.mjs moving projects created from an old version to the new names (rename files, fix mentions of old names).
+// Paths here are paths in the PROJECT (after init), not in the template.
 
-/** [cũ, mới]. Kết thúc bằng "/" là thư mục: mọi file bên trong đổi theo. File cụ thể đứng trước thư mục chứa nó. */
+/** [old, new]. A trailing "/" is a folder: every file inside moves along. Specific files come before their folder. */
 export const PATH_RENAMES = [
   ["docs/06-quy-chuan-code.md", "docs/06-coding-standards.md"],
   ["docs/09-loi-thuong-gap.md", "docs/09-known-issues.md"],
@@ -44,7 +44,7 @@ export const PATH_RENAMES = [
   [".github/workflows/nhom.yml", ".github/workflows/team.yml"],
 ];
 
-/** Mã trong code và tài liệu: YC-012 → REQ-012 (yêu cầu), NV-012 → BR-012 (quy tắc nghiệp vụ). ADR giữ nguyên. */
+/** Codes in code and docs: YC-012 → REQ-012 (request), NV-012 → BR-012 (business rule). ADR stays. */
 const CODE_RENAMES = [
   [/\bYC-/g, "REQ-"],
   [/\bNV-/g, "BR-"],
@@ -52,13 +52,13 @@ const CODE_RENAMES = [
   [/\bNV\b/g, "BR"],
 ];
 
-/** Mã có số, an toàn với file của dự án (không đụng chữ "NV" đứng riêng trong code người dùng). */
+/** Numbered codes, safe for the project's files (a standalone "NV" in user code is left alone). */
 const CODE_WITH_NUMBER = [
   [/\bYC-(\d{3,})/g, "REQ-$1"],
   [/\bNV-(\d{3,})/g, "BR-$1"],
 ];
 
-/** Tên ngắn (skill, lệnh, cờ, nhãn, khóa cấu hình…) đổi trong nội dung file do template cung cấp. */
+/** Short names (skills, commands, flags, labels, config keys…) replaced in the contents of template files. */
 const NAME_RENAMES = [
   ["thiet-ke-test", "test-design"],
   ["bao-ve-main-staging", "protect-main-staging"],
@@ -79,8 +79,8 @@ const NAME_RENAMES = [
 ];
 
 /**
- * Tên file cũ (không thư mục) cũng đổi: tài liệu hay dẫn link tương đối như ./10-nhat-ky-yeu-cau.md. Tên thư mục thì
- * khai riêng: `dac-ta` là thư mục đặc tả (specs) ở docs/ nhưng là skill (spec) ở .claude/skills/.
+ * Old file names (without the folder) change too: docs often use relative links like ./10-nhat-ky-yeu-cau.md. Folder
+ * names are listed separately: `dac-ta` is the specs folder in docs/ but the spec skill in .claude/skills/.
  */
 function pathTextRenames() {
   const pairs = [];
@@ -99,7 +99,7 @@ function pathTextRenames() {
     ["quyet-dinh/", "decisions/"],
     ["trinh-bay/", "presentation/"],
     ["thiet-ke/", "design/"],
-    // Còn lại đứng riêng: tên skill (`dac-ta`) hoặc tên thư mục không có "/".
+    // What is left stands alone: a skill name (`dac-ta`) or a folder name without "/".
     ["dac-ta", "spec"],
     ["hoan-tat", "finish"],
     ["so-do", "diagram"],
@@ -110,11 +110,11 @@ function pathTextRenames() {
   return pairs;
 }
 
-/** Cặp dài trước: "09-loi-thuong-gap" phải đổi trước "loi-thuong-gap", "thiet-ke-test" trước "thiet-ke". */
+/** Longest first: "09-loi-thuong-gap" must be replaced before "loi-thuong-gap", "thiet-ke-test" before "thiet-ke". */
 const byLength = (pairs) => [...pairs].sort((first, second) => second[0].length - first[0].length);
 
 const FULL_TEXT = byLength([...pathTextRenames(), ...NAME_RENAMES]);
-/** Với file riêng của dự án chỉ đổi đường dẫn đầy đủ (có "/"): tên ngắn như "bao-mat" có thể là route của app. */
+/** The project's own files only get full paths (with "/"): a short name like "bao-mat" may be an app route. */
 const SAFE_TEXT = byLength(PATH_RENAMES.filter(([from]) => from.includes("/")));
 
 function replaceAll(text, pairs, patterns) {
@@ -124,19 +124,19 @@ function replaceAll(text, pairs, patterns) {
   return result;
 }
 
-/** Nội dung file do template cung cấp: đổi mọi tên cũ và mã. */
+/** Contents of template files: replaces every old name and code. */
 export function renameTemplateText(text) {
   return replaceAll(text, FULL_TEXT, CODE_RENAMES);
 }
 
-/** Nội dung file riêng của dự án: chỉ đổi đường dẫn đầy đủ và mã có số. */
+/** Contents of the project's own files: only full paths and numbered codes. */
 export function renameProjectText(text) {
   return replaceAll(text, SAFE_TEXT, CODE_WITH_NUMBER);
 }
 
 /**
- * Trạng thái trong bảng của dự án (script đọc chúng: check-docs, hook sau khi nén, detect-team). Chỉ đổi ô trạng thái:
- * ô cuối của dòng trong docs/10 và docs/14, ô bất kỳ trong bảng ADR (từ đủ riêng để không trùng chữ khác).
+ * Statuses in the project's tables (read by scripts: check-docs, the post-compaction hook, detect-team). Only status
+ * cells change: the last cell of rows in docs/10 and docs/14, any cell in the ADR table (its words are distinctive).
  */
 const STATUS_TABLES = {
   "docs/10-requirements-log.md": {
@@ -168,14 +168,14 @@ const STATUS_TABLES = {
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Đổi trạng thái tiếng Việt trong bảng của `file` (đường dẫn trong dự án, tên mới). File khác giữ nguyên. */
+/** Replaces Vietnamese statuses in the tables of `file` (project path, new name). Other files stay as they are. */
 export function renameStatuses(file, text) {
   const table = STATUS_TABLES[file];
   if (!table) return text;
   const words = byLength(table.pairs);
   const alternatives = words.map(([from]) => escapeRegExp(from)).join("|");
   const english = new Map(words);
-  // Ô bắt đầu bằng trạng thái, theo sau là hết ô, khoảng trắng, "(" hoặc mã (thay bởi BR-…).
+  // A cell that starts with a status, followed by the end of the cell, a space, "(" or a code (replaced by BR-…).
   if (table.lastCell) {
     const lastCell = new RegExp(`(\\|\\s*)(${alternatives})(?=[\\s(|]|$)([^|\\n]*\\|\\s*)$`, "gm");
     return text.replace(lastCell, (match, before, status, rest) => `${before}${english.get(status)}${rest}`);
@@ -184,7 +184,7 @@ export function renameStatuses(file, text) {
   return text.replace(anyCell, (match, before, status) => `${before}${english.get(status)}`);
 }
 
-/** Đường dẫn mới của một file trong dự án; giữ nguyên nếu không thuộc bảng. Mã trong tên file cũng đổi (YC-001-x.md). */
+/** New path of a project file; unchanged if not in the table. Codes in the file name change too (YC-001-x.md). */
 export function renamePath(file) {
   let result = file;
   for (const [from, to] of PATH_RENAMES) {

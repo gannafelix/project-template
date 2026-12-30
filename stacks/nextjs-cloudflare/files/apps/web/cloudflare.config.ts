@@ -1,6 +1,6 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
-/** Postgres local (docker-compose.yml). Trên Cloudflare, Hyperdrive giữ pool tới DB thật. */
+/** Local Postgres (docker-compose.yml). On Cloudflare, Hyperdrive holds the pool to the real DB. */
 const LOCAL_DB = "postgres://app:app_local_only@localhost:54329/app";
 
 export default defineConfig({
@@ -16,7 +16,7 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      // id thật lấy sau khi tạo: `cf hyperdrive create app-db --connection-string <url>`.
+      // Get the real id after creating it: `cf hyperdrive create app-db --connection-string <url>`.
       HYPERDRIVE: bindings.hyperdrive({
         id: "00000000000000000000000000000000",
         dev: { connectionString: LOCAL_DB },

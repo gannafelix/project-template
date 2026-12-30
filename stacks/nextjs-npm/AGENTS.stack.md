@@ -1,18 +1,18 @@
 <!-- DOCS -->
 
-| Kiến trúc app, nội dung, dữ liệu từ API, cache, triển khai | `docs/stack/architecture.md` |
+| App architecture, content, API data, caching, deployment | `docs/stack/architecture.md` |
 | TypeScript, ESLint, React | `docs/stack/typescript-standards.md` |
-| Làm giao diện | `docs/stack/frontend-standards.md` |
-| Tối ưu, thêm trang hay thư viện | `docs/stack/performance-standards.md` |
-| Thêm hay sửa trang công khai (SEO, GEO) | `docs/stack/seo-standards.md` |
-| Header, CSP, biến `NEXT_PUBLIC_*` | `docs/stack/security.md` |
+| Building UI | `docs/stack/frontend-standards.md` |
+| Optimizing, adding a page or library | `docs/stack/performance-standards.md` |
+| Adding or changing a public page (SEO, GEO) | `docs/stack/seo-standards.md` |
+| Headers, CSP, `NEXT_PUBLIC_*` variables | `docs/stack/security.md` |
 <!-- RULES -->
 
-Next.js (App Router, bản mới), npm, TypeScript strict, Tailwind, ESLint `strictTypeChecked`, Vitest cho logic thuần, Playwright e2e trên bản build. Không có database: dữ liệu từ `content/` hoặc API backend riêng.
+Next.js (App Router, recent version), npm, TypeScript strict, Tailwind, ESLint `strictTypeChecked`, Vitest for pure logic, Playwright e2e on the build. No database: data comes from `content/` or a separate backend API.
 
-- **Đọc docs của Next trước khi viết code Next.** Bản mới có thay đổi phá vỡ so với những gì AI đã học. Trước khi dùng API của Next (route, metadata, cache, ảnh, font, proxy, server action), đọc hướng dẫn trong `node_modules/next/dist/docs/`. Khối `<!-- BEGIN:nextjs-agent-rules -->` do `next dev` thêm vào file này: giữ nguyên và commit.
-- Dev server mở bằng `http://localhost:3000`, không dùng `127.0.0.1`.
-- Phân tầng một chiều: `app/` (chỉ routing, mỏng) → `components/<khu>/` → `components/ui/`; mọi tầng được import `lib/`, `types/`, `content/`. Logic thuần ở `lib/`, có `*.test.ts` cạnh file.
-- **Mọi chữ hiển thị nằm trong `content/`**, kể cả `alt`, `aria-label`, `placeholder`.
-- Biến `NEXT_PUBLIC_*` được nhúng vào JS gửi xuống trình duyệt: không bao giờ đặt secret ở đó. Secret chỉ đọc ở server.
-- Quy tắc chi tiết khi sửa giao diện, TypeScript, test nằm ở `.claude/rules/` (Claude tự nạp khi đụng file khớp) và `docs/stack/`.
+- **Read the Next docs before writing Next code.** Recent versions have breaking changes compared to what AI has learned. Before using a Next API (routes, metadata, cache, images, fonts, proxy, server actions), read the guide in `node_modules/next/dist/docs/`. The `<!-- BEGIN:nextjs-agent-rules -->` block is added to this file by `next dev`: keep it as is and commit it.
+- Open the dev server at `http://localhost:3000`, not `127.0.0.1`.
+- One-way layering: `app/` (routing only, thin) → `components/<area>/` → `components/ui/`; every layer may import `lib/`, `types/`, `content/`. Pure logic lives in `lib/`, with a `*.test.ts` next to the file.
+- **All user-facing text lives in `content/`**, including `alt`, `aria-label`, `placeholder`.
+- `NEXT_PUBLIC_*` variables are inlined into the JS sent to the browser: never put a secret there. Secrets are read only on the server.
+- Detailed rules for changing UI, TypeScript and tests are in `.claude/rules/` (Claude loads them automatically when touching matching files) and `docs/stack/`.

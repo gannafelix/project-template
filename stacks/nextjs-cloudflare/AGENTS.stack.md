@@ -1,20 +1,20 @@
 <!-- DOCS -->
 
-| Kiến trúc monorepo, Workers, Hyperdrive, cache, secret | `docs/stack/architecture.md` |
+| Monorepo architecture, Workers, Hyperdrive, cache, secrets | `docs/stack/architecture.md` |
 | TypeScript, ESLint, React | `docs/stack/typescript-standards.md` |
-| Làm giao diện | `docs/stack/frontend-standards.md` |
-| Đụng tới database | `docs/stack/database-standards.md` |
-| Tối ưu, thêm truy vấn hay thư viện | `docs/stack/performance-standards.md` |
-| Thêm hay sửa trang công khai (SEO, GEO) | `docs/stack/seo-standards.md` |
-| CSP, header, rate limit, secret Workers | `docs/stack/security.md` |
+| Building UI | `docs/stack/frontend-standards.md` |
+| Touching the database | `docs/stack/database-standards.md` |
+| Optimizing, adding queries or libraries | `docs/stack/performance-standards.md` |
+| Adding or changing public pages (SEO, GEO) | `docs/stack/seo-standards.md` |
+| CSP, headers, rate limit, Workers secrets | `docs/stack/security.md` |
 <!-- RULES -->
 
-Next.js (App Router) chạy qua **vinext** trên **Cloudflare Workers**, pnpm monorepo, TypeScript strict, Tailwind v4 + shadcn/ui, Drizzle + Postgres (qua Hyperdrive), Vitest, Playwright.
+Next.js (App Router) running through **vinext** on **Cloudflare Workers**, pnpm monorepo, TypeScript strict, Tailwind v4 + shadcn/ui, Drizzle + Postgres (through Hyperdrive), Vitest, Playwright.
 
-- Phụ thuộc một chiều: `apps/<app>` → `packages/db` → `packages/core`. `packages/core` là logic nghiệp vụ thuần (không DB, mạng, env, `new Date()` bên trong). Các app không import lẫn nhau; chỉ import phần được export của package.
-- Code của một tính năng ở `apps/<app>/features/<tên>/` (`queries.ts`, `actions.ts`, `schemas.ts`, `components/`). `app/**/page.tsx` chỉ nhận params, gọi queries, ghép component.
-- Server action theo thứ tự: kiểm quyền → Zod → đọc DB → hàm thuần ở core → ghi trong transaction → `audit()` → `revalidatePath`.
-- Schema đổi qua `pnpm db:generate`, đọc kỹ SQL sinh ra. Mỗi request tạo một client DB mới (Hyperdrive), không pool toàn cục.
-- **Mọi chữ hiển thị nằm trong `apps/<app>/content/vi.ts`**. File client chỉ import nhóm chữ mình dùng.
-- Secret chỉ ở `.dev.vars` (local) hoặc `wrangler secret`, khai báo bằng `bindings.secret()`.
-- Quy tắc chi tiết khi sửa giao diện, database, TypeScript, test nằm ở `.claude/rules/` (Claude tự nạp khi đụng file khớp) và `docs/stack/`.
+- Dependencies go one way: `apps/<app>` → `packages/db` → `packages/core`. `packages/core` is pure business logic (no DB, network, env, or `new Date()` inside). Apps do not import each other; import only what a package exports.
+- A feature's code lives in `apps/<app>/features/<name>/` (`queries.ts`, `actions.ts`, `schemas.ts`, `components/`). `app/**/page.tsx` only takes params, calls queries, composes components.
+- Server actions follow this order: check permissions → Zod → read DB → pure function in core → write in a transaction → `audit()` → `revalidatePath`.
+- Schema changes go through `pnpm db:generate`; read the generated SQL carefully. Each request creates a new DB client (Hyperdrive), no global pool.
+- **All user-facing text lives in `apps/<app>/content/vi.ts`**. Client files import only the text groups they use.
+- Secrets only in `.dev.vars` (local) or `wrangler secret`, declared with `bindings.secret()`.
+- Detailed rules for changing UI, database, TypeScript, tests are in `.claude/rules/` (Claude loads them automatically when touching matching files) and `docs/stack/`.

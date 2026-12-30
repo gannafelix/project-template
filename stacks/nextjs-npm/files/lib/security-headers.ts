@@ -1,12 +1,13 @@
-// Header bảo mật cho mọi trang (docs/stack/security.md mục 5), gắn trong next.config.ts.
+// Security headers for every page (docs/stack/security.md section 5), attached in next.config.ts.
 //
-// CSP tĩnh, không nonce: nonce phải khác từng request nên buộc mọi trang render động, mất prerender. Vì vậy script
-// inline được phép, nhưng chỉ từ chính tên miền và các host khai báo trong `hosts`. Vẫn chặn: script lạ, plugin
-// (object-src), đổi <base>, gửi form ra ngoài, gọi API tới host lạ, bị trang khác nhúng (frame-ancestors).
+// Static CSP, no nonce: a nonce must differ per request, which forces every page to render dynamically and loses
+// prerendering. So inline scripts are allowed, but only from the site's own domain and the hosts declared in `hosts`.
+// Still blocked: unknown scripts, plugins (object-src), changing <base>, submitting forms to other sites, API calls to
+// unknown hosts, being embedded by other sites (frame-ancestors).
 
 export type Mode = "development" | "production";
 
-/** Directive cho phép thêm host ngoài. Thêm dịch vụ ngoài thì thêm host ở đây trong cùng PR. */
+/** Directives that accept external hosts. When adding an external service, add its host here in the same PR. */
 const DIRECTIVES = ["script-src", "style-src", "img-src", "font-src", "connect-src", "frame-src"] as const;
 export type CspDirective = (typeof DIRECTIVES)[number];
 
@@ -18,7 +19,7 @@ export interface CspOptions {
 const BASE_SOURCES: Record<CspDirective, readonly string[]> = {
   "script-src": ["'self'", "'unsafe-inline'"],
   "style-src": ["'self'", "'unsafe-inline'"],
-  // data:/blob: cho ảnh placeholder mờ của next/image và ảnh tạo trên trình duyệt.
+  // data:/blob: for next/image blur placeholders and images created in the browser.
   "img-src": ["'self'", "data:", "blob:"],
   "font-src": ["'self'"],
   "connect-src": ["'self'"],
@@ -28,9 +29,9 @@ const BASE_SOURCES: Record<CspDirective, readonly string[]> = {
 export function buildCsp({ mode, hosts = {} }: CspOptions): string {
   const directives = DIRECTIVES.map((directive) => {
     const extra = hosts[directive] ?? [];
-    // Có host ngoài thì 'none' không còn đúng: bỏ đi.
+    // With an external host, 'none' is no longer correct: drop it.
     const base = BASE_SOURCES[directive].filter((source) => !(source === "'none'" && extra.length > 0));
-    // Dev server của Next cần eval cho hot reload.
+    // Next's dev server needs eval for hot reload.
     const devOnly = mode === "development" && directive === "script-src" ? ["'unsafe-eval'"] : [];
     return `${directive} ${[...base, ...devOnly, ...extra].join(" ")}`;
   });

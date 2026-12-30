@@ -1,63 +1,63 @@
-# Quy chuẩn database (stack rust-axum)
+# Database standards (stack rust-axum)
 
-> SQLite (chế độ WAL) qua SQLx. Bổ sung cho `docs/06-coding-standards.md` mục dữ liệu.
+> SQLite (WAL mode) through SQLx. Supplements the data section of `docs/06-coding-standards.md`.
 
-## 1. Nguyên tắc
+## 1. Principles
 
-1. **Database là nơi bảo vệ dữ liệu cuối cùng.** Ràng buộc nào khai báo được (`NOT NULL`, `UNIQUE`, `FOREIGN KEY`, `CHECK`) thì khai báo trong bảng.
-2. **Mọi thay đổi schema qua migration**, chạy thử trên DB sạch (test tích hợp làm việc này mỗi lần chạy).
-3. **SQLite chỉ có một người ghi tại một thời điểm.** Transaction ghi phải ngắn; không giữ transaction qua lệnh gọi mạng.
-4. **Viết truy vấn an toàn khi có nhiều request cùng lúc.** Mặc định coi như luôn có hai request song song.
+1. **The database is the last line of defense for the data.** Any constraint that can be declared (`NOT NULL`, `UNIQUE`, `FOREIGN KEY`, `CHECK`) is declared in the table.
+2. **Every schema change goes through a migration**, tried on a clean DB (the integration tests do this on every run).
+3. **SQLite has only one writer at a time.** Write transactions must be short; do not hold a transaction across a network call.
+4. **Write queries that are safe under concurrent requests.** Always assume by default that two requests run in parallel.
 
-## 2. Kết nối
+## 2. Connection
 
-Cấu hình trong `src/db.rs`:
+Configuration in `src/db.rs`:
 
-| Tùy chọn                  | Giá trị trong mẫu | Vì sao                                                                                              |
-| ------------------------- | ----------------- | --------------------------------------------------------------------------------------------------- |
-| `journal_mode(Wal)`       | WAL               | Người đọc không bị chặn khi có người đang ghi                                                       |
-| `synchronous(Normal)`     | NORMAL            | An toàn khi dùng WAL và nhanh hơn `FULL` nhiều; mất điện có thể mất giao dịch cuối, không hỏng file |
-| `foreign_keys(true)`      | bật               | SQLite **mặc định tắt** khóa ngoại, phải bật ở mỗi kết nối                                          |
-| `busy_timeout`            | 5 giây            | Chờ người ghi khác xong thay vì báo `database is locked` ngay                                       |
-| `create_if_missing(true)` | bật               | Tạo file khi chạy lần đầu (thư mục chứa file được tạo trong `connect`)                              |
-| `max_connections`         | 5                 | Chỉ một người ghi; nhiều kết nối không nhanh hơn mà tốn RAM                                         |
-| `acquire_timeout`         | 5 giây            | Pool cạn thì lỗi rõ ràng thay vì treo                                                               |
+| Option                    | Value in the template | Why                                                                                                                 |
+| ------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `journal_mode(Wal)`       | WAL                   | Readers are not blocked while someone is writing                                                                    |
+| `synchronous(Normal)`     | NORMAL                | Safe with WAL and much faster than `FULL`; a power loss may lose the last transaction but does not corrupt the file |
+| `foreign_keys(true)`      | on                    | SQLite has foreign keys **off by default**; they must be turned on for each connection                              |
+| `busy_timeout`            | 5 seconds             | Waits for another writer to finish instead of reporting `database is locked` right away                             |
+| `create_if_missing(true)` | on                    | Creates the file on the first run (the folder holding the file is created in `connect`)                             |
+| `max_connections`         | 5                     | There is only one writer; more connections are not faster and cost RAM                                              |
+| `acquire_timeout`         | 5 seconds             | When the pool is exhausted, fail clearly instead of hanging                                                         |
 
-- Đóng pool khi tắt (`pool.close().await`) để checkpoint WAL vào file chính.
-- File `*.db`, `*.db-wal`, `*.db-shm` nằm trong thư mục `data/`, đã gitignore. **Không** chép riêng file `.db` khi còn `.db-wal` (xem mục 6).
+- Close the pool on shutdown (`pool.close().await`) to checkpoint the WAL into the main file.
+- The `*.db`, `*.db-wal`, `*.db-shm` files are in the `data/` folder, already gitignored. **Do not** copy the `.db` file alone while `.db-wal` still exists (see section 6).
 
-## 3. Migration
+## 3. Migrations
 
-- File `migrations/NNNN_ten.sql` (`0001_orders.sql`, `0002_leads_add_source.sql`), chạy theo thứ tự số, mỗi file một lần. `sqlx::migrate!("./migrations")` nhúng migration vào file chạy lúc build và chạy khi khởi động.
-- **Không sửa file migration đã chạy** ở bất kỳ môi trường nào: SQLx lưu checksum, file bị sửa làm server không khởi động được. Cần đổi thì tạo file mới.
-- Thêm file migration mới mà `cargo build` không thấy thì chạm lại file Rust (macro `migrate!` chỉ đọc thư mục lúc biên dịch). Có thể thêm `build.rs` gọi `println!("cargo:rerun-if-changed=migrations")`.
-- `ALTER TABLE` của SQLite hạn chế (không đổi kiểu cột, không thêm ràng buộc vào cột có sẵn). Thay đổi lớn làm theo cách: tạo bảng mới → chép dữ liệu → xóa bảng cũ → đổi tên, trong một migration, có `PRAGMA foreign_key_check` sau đó.
-- Theo expand → contract: thêm cột có giá trị mặc định trước, code mới dùng cột mới, lần deploy sau mới xóa cột cũ.
+- Files `migrations/NNNN_name.sql` (`0001_orders.sql`, `0002_leads_add_source.sql`), run in number order, each file once. `sqlx::migrate!("./migrations")` embeds the migrations into the executable at build time and runs them at startup.
+- **Do not edit a migration file that has already run** in any environment: SQLx stores checksums, and an edited file stops the server from starting. To change something, create a new file.
+- If you add a new migration file and `cargo build` does not see it, touch a Rust file (the `migrate!` macro reads the folder only at compile time). You can add a `build.rs` that calls `println!("cargo:rerun-if-changed=migrations")`.
+- SQLite's `ALTER TABLE` is limited (cannot change a column type, cannot add a constraint to an existing column). For large changes: create a new table → copy the data → drop the old table → rename, in one migration, followed by `PRAGMA foreign_key_check`.
+- Follow expand → contract: first add the column with a default value, new code uses the new column, and only a later deploy drops the old column.
 
-## 4. Đặt tên và kiểu dữ liệu
+## 4. Naming and data types
 
-| Thành phần | Quy ước                                             | Ví dụ                                                               |
-| ---------- | --------------------------------------------------- | ------------------------------------------------------------------- |
-| Bảng       | `snake_case`, số nhiều                              | `orders`, `leads`                                                   |
-| Cột        | `snake_case`                                        | `created_at`, `total_amount`                                        |
-| Khóa chính | `id INTEGER PRIMARY KEY`                            | Trong Rust bọc newtype `OrderId(i64)`                               |
-| Khóa ngoại | `<bảng số ít>_id`, có index, có `ON DELETE` rõ ràng | `order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE` |
-| Index      | `<bảng>_<cột>_idx`                                  | `orders_status_created_at_idx`                                      |
+| Item        | Convention                                                         | Example                                                             |
+| ----------- | ------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Table       | `snake_case`, plural                                               | `orders`, `leads`                                                   |
+| Column      | `snake_case`                                                       | `created_at`, `total_amount`                                        |
+| Primary key | `id INTEGER PRIMARY KEY`                                           | In Rust, wrapped in the newtype `OrderId(i64)`                      |
+| Foreign key | `<singular table>_id`, with an index, with an explicit `ON DELETE` | `order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE` |
+| Index       | `<table>_<column>_idx`                                             | `orders_status_created_at_idx`                                      |
 
-| Loại dữ liệu | Kiểu SQLite                                       | Kiểu Rust                     | Ghi chú                              |
-| ------------ | ------------------------------------------------- | ----------------------------- | ------------------------------------ |
-| Tiền         | `INTEGER`                                         | `Money(i64)`                  | Đồng (đơn vị nhỏ nhất). Không `REAL` |
-| Trạng thái   | `TEXT` + `CHECK (status IN (...))`                | `enum` + `sqlx::Type`         |                                      |
-| Thời gian    | `TEXT` (ISO 8601, UTC) hoặc `INTEGER` (Unix giây) | Thống nhất một kiểu cho cả DB | SQLite không có kiểu thời gian riêng |
-| Đúng/sai     | `INTEGER` + `CHECK (x IN (0, 1))`                 | `bool`                        |                                      |
+| Kind of data | SQLite type                                        | Rust type                     | Notes                              |
+| ------------ | -------------------------------------------------- | ----------------------------- | ---------------------------------- |
+| Money        | `INTEGER`                                          | `Money(i64)`                  | Dong (smallest unit). Never `REAL` |
+| Status       | `TEXT` + `CHECK (status IN (...))`                 | `enum` + `sqlx::Type`         |                                    |
+| Time         | `TEXT` (ISO 8601, UTC) or `INTEGER` (Unix seconds) | Use one type for the whole DB | SQLite has no dedicated time type  |
+| True/false   | `INTEGER` + `CHECK (x IN (0, 1))`                  | `bool`                        |                                    |
 
-- Bảng mới nên khai báo `STRICT` để SQLite từ chối giá trị sai kiểu (SQLite mặc định nhận gần như mọi kiểu vào mọi cột).
+- New tables should be declared `STRICT` so SQLite rejects values of the wrong type (by default SQLite accepts almost any type in any column).
 
-## 5. Truy vấn
+## 5. Queries
 
-- Luôn có tham số: `sqlx::query("... WHERE id = ?").bind(id)` hoặc macro `query!`/`query_as!`. **Không** `format!` để ghép SQL với dữ liệu ngoài. Tên cột/hướng sắp xếp động thì chọn từ `enum` có sẵn, không lấy chuỗi từ client.
-- Macro `query!` kiểm SQL lúc biên dịch nhưng cần DB hoặc dữ liệu offline (`cargo sqlx prepare`, thư mục `.sqlx/` commit vào repo, CI đặt `SQLX_OFFLINE=true`). Chưa thiết lập thì dùng `query`/`query_as` thường và dựa vào test tích hợp.
-- **Chuyển trạng thái** bằng một lệnh ghi có điều kiện, rồi kiểm số dòng:
+- Always parameterized: `sqlx::query("... WHERE id = ?").bind(id)` or the `query!`/`query_as!` macros. **No** `format!` to join SQL with outside data. For a dynamic column name/sort direction, choose from an existing `enum`; do not take the string from the client.
+- The `query!` macro checks SQL at compile time but needs a DB or offline data (`cargo sqlx prepare`, the `.sqlx/` folder committed to the repo, CI sets `SQLX_OFFLINE=true`). If that is not set up yet, use plain `query`/`query_as` and rely on integration tests.
+- **Change state** with one conditional write statement, then check the row count:
 
 ```rust
 let done = sqlx::query("UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?")
@@ -69,40 +69,40 @@ let done = sqlx::query("UPDATE orders SET status = ?, updated_at = ? WHERE id = 
     .await?
     .rows_affected();
 if done == 0 {
-    return Err(AppError::Conflict("đơn hàng đã đổi trạng thái".into()));
+    return Err(AppError::Conflict("the order status has already changed".into()));
 }
 ```
 
-- Bộ đếm tăng trong SQL: `UPDATE leads SET view_count = view_count + 1 WHERE id = ?`.
-- Tránh N+1: dùng `JOIN` hoặc `WHERE id IN (...)` (dựng danh sách `?` theo số phần tử, vẫn bind từng giá trị).
-- Lấy id vừa tạo bằng `RETURNING id` hoặc `last_insert_rowid()` của kết quả.
+- Increment counters in SQL: `UPDATE leads SET view_count = view_count + 1 WHERE id = ?`.
+- Avoid N+1: use `JOIN` or `WHERE id IN (...)` (build the list of `?` from the number of items, still binding each value).
+- Get the id just created with `RETURNING id` or the result's `last_insert_rowid()`.
 
-## 6. Transaction
+## 6. Transactions
 
-- Nhiều lệnh ghi thì `let mut tx = pool.begin().await?; ... tx.commit().await?;`. Bỏ qua `commit` (lỗi `?` giữa chừng) thì SQLx tự rollback khi `tx` bị drop.
-- Bên trong chỉ dùng `&mut *tx`, không dùng `pool` (sẽ lấy kết nối khác và có thể chờ chính transaction đang giữ khóa ghi).
-- Không gọi mạng, không `await` việc không liên quan DB bên trong transaction.
-- Transaction đọc rồi mới ghi có thể gặp `database is locked` dù đã có `busy_timeout` (SQLite không nâng khóa đọc lên khóa ghi khi người khác đang ghi). Ưu tiên một lệnh ghi có điều kiện như mục 5; cần đọc trong transaction ghi thì bắt đầu bằng một lệnh ghi.
+- For several write statements: `let mut tx = pool.begin().await?; ... tx.commit().await?;`. If `commit` is skipped (a `?` error midway), SQLx rolls back automatically when `tx` is dropped.
+- Inside, use only `&mut *tx`, not `pool` (which takes another connection and may wait for the very transaction holding the write lock).
+- No network calls and no `await` on work unrelated to the DB inside a transaction.
+- A transaction that reads first and then writes can hit `database is locked` even with `busy_timeout` (SQLite does not upgrade a read lock to a write lock while someone else is writing). Prefer one conditional write statement as in section 5; if you need to read in a write transaction, start it with a write statement.
 
-## 7. Sao lưu
+## 7. Backup
 
-- **Không chép thẳng file `.db`** khi server đang chạy: dữ liệu mới có thể còn trong `.db-wal`, bản chép sẽ thiếu hoặc hỏng.
-- Dùng lệnh `.backup` của `sqlite3`, an toàn khi server đang chạy:
+- **Do not copy the `.db` file directly** while the server is running: new data may still be in `.db-wal`, so the copy would be incomplete or corrupt.
+- Use the `.backup` command of `sqlite3`, which is safe while the server is running:
 
 ```bash
 sqlite3 data/app.db ".backup 'backup/app-$(date +%F).db'"
 ```
 
-- Hoặc `VACUUM INTO 'backup/app.db'` (tạo bản sao gọn, cũng an toàn khi đang chạy).
-- Lịch, giữ bao nhiêu bản, chép ra ngoài VPS: `deployment.md` mục 6. Sao lưu chưa từng thử khôi phục thì coi như chưa có.
+- Or `VACUUM INTO 'backup/app.db'` (creates a compact copy, also safe while running).
+- Schedule, how many copies to keep, copying off the VPS: `deployment.md` section 6. A backup that has never been test-restored counts as no backup.
 
-## 8. Khi nào chuyển sang Postgres
+## 8. When to move to Postgres
 
-SQLite đủ cho một server, tải ghi vừa phải. Cân nhắc chuyển khi có **một** trong các dấu hiệu sau (đo được, không theo cảm giác):
+SQLite is enough for one server with a moderate write load. Consider moving when **one** of these signs appears (measured, not by feel):
 
-- Cần chạy **nhiều hơn một máy chủ** ứng dụng cùng ghi vào một DB.
-- Lỗi `database is locked` hoặc thời gian chờ ghi tăng rõ trong log dù transaction đã ngắn.
-- Cần tính năng SQLite không có: quyền theo vai trò trong DB, tìm kiếm toàn văn tiếng Việt tốt, kiểu `jsonb`/mảng có index, sao chép (replication) có sẵn.
-- Dữ liệu và yêu cầu khôi phục vượt quá cách sao lưu bằng file.
+- You need to run **more than one application server** writing to the same DB.
+- `database is locked` errors or write wait times clearly rise in the logs even though transactions are already short.
+- You need features SQLite does not have: role-based permissions in the DB, good Vietnamese full-text search, indexed `jsonb`/array types, built-in replication.
+- The data and the recovery requirements outgrow file-based backup.
 
-Chuẩn bị từ đầu để chuyển dễ: truy vấn gom trong hàm `queries`, SQL theo chuẩn (tránh hàm chỉ SQLite có), tiền là số nguyên, thời gian UTC. SQLx hỗ trợ Postgres với cùng cách viết; phần phải sửa là kiểu dữ liệu, placeholder (`?` → `$1`) và migration.
+Prepare from the start to make the move easy: queries gathered in `queries` functions, standard SQL (avoid SQLite-only functions), money as integers, time in UTC. SQLx supports Postgres with the same way of writing; the parts to change are data types, placeholders (`?` → `$1`) and migrations.

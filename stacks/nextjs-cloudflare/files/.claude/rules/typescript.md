@@ -4,12 +4,12 @@ paths:
   - "**/*.tsx"
 ---
 
-# Khi viết TypeScript
+# When writing TypeScript
 
-Chi tiết: `docs/stack/typescript-standards.md`.
+Details: `docs/stack/typescript-standards.md`.
 
-- Cấm `any`: dùng `unknown` rồi thu hẹp bằng Zod hoặc type guard.
-- Không ép kiểu bằng `as` hay `!` để cho qua lỗi. `as` chỉ ở biên, kèm lý do.
-- Giá trị cố định dùng union literal hoặc `as const`, không chuỗi rời rạc.
-- Không import đường dẫn sâu của package (`@app/db/src/...`): ESLint chặn import sai ranh giới.
-- Hàm tối đa 3 tham số (ESLint chặn), không tham số cờ boolean, return sớm, số "ma thuật" phải đặt tên.
+- `any` is forbidden: use `unknown`, then narrow with Zod or a type guard.
+- Do not cast with `as` or `!` to get past an error. `as` only at the edge, with a reason.
+- Fixed values use a union literal or `as const`, not scattered strings.
+- Do not import deep package paths (`@app/db/src/...`): ESLint blocks wrong-boundary imports.
+- Functions take at most 3 parameters (ESLint blocks more), no boolean flag parameters, return early, "magic" numbers must have names.

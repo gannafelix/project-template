@@ -1,106 +1,106 @@
-# Kiến trúc kỹ thuật (stack rust-axum)
+# Technical architecture (stack rust-axum)
 
-> Bổ sung cho `docs/06-coding-standards.md` (kiến trúc chung: Functional Core / Imperative Shell, chia theo tính năng). Tài liệu này ghi phần riêng của stack.
+> Supplements `docs/06-coding-standards.md` (general architecture: Functional Core / Imperative Shell, split by feature). This document covers what is specific to the stack.
 
-## 1. Nguyên tắc
+## 1. Principles
 
-1. **Một file chạy duy nhất.** Không cần cài server database hay runtime trên VPS. Chạy được trên máy cấu hình thấp.
-2. **Ít thành phần.** Chỉ thêm crate, dịch vụ, hàng đợi khi có nhu cầu thật (số đo, yêu cầu nghiệp vụ).
-3. **Ranh giới rõ:** handler lo I/O, module nghiệp vụ thuần lo quyết định.
-4. **Cấu hình đọc một lần khi khởi động**, sai thì dừng ngay với lỗi rõ ràng, không chạy với giá trị nửa vời.
+1. **A single executable.** No database server or runtime to install on the VPS. Runs on low-spec machines.
+2. **Few parts.** Add crates, services or queues only when there is a real need (measurements, business requirements).
+3. **Clear boundaries:** handlers do the I/O, pure business modules make the decisions.
+4. **Configuration is read once at startup**; if it is wrong, stop immediately with a clear error, do not run with half-valid values.
 
-## 2. Công nghệ
+## 2. Technology
 
-| Lớp           | Công nghệ                                    | Ghi chú                                                                   |
-| ------------- | -------------------------------------------- | ------------------------------------------------------------------------- |
-| Ngôn ngữ      | Rust, edition 2024                           | Toolchain `stable`                                                        |
-| Web framework | Axum 0.8 trên Tokio                          |                                                                           |
-| Middleware    | tower-http                                   | CORS, timeout, giới hạn body, nén, request id, log request                |
-| Database      | SQLite (chế độ WAL)                          | Một file trên đĩa. Khi nào chuyển Postgres: `database-standards.md` mục 8 |
-| Truy cập DB   | SQLx (`sqlite`, `migrate`, `macros`)         | Migration SQL thuần trong `migrations/`                                   |
-| Lỗi           | `thiserror`                                  | Một `AppError` cho mọi handler                                            |
-| Log           | `tracing` + `tracing-subscriber`             | Chữ dễ đọc ở máy, JSON một dòng ở production                              |
-| Cấu hình      | Biến môi trường, `dotenvy` đọc `.env` ở máy  |                                                                           |
-| Kiểm thử      | `cargo test`, test tích hợp gọi thẳng router | `tower::ServiceExt::oneshot`, không mở cổng mạng                          |
-| Triển khai    | Docker Compose hoặc systemd, Caddy lo HTTPS  | `deployment.md`                                                           |
+| Layer         | Technology                                               | Notes                                                                         |
+| ------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Language      | Rust, edition 2024                                       | `stable` toolchain                                                            |
+| Web framework | Axum 0.8 on Tokio                                        |                                                                               |
+| Middleware    | tower-http                                               | CORS, timeout, body limit, compression, request id, request log               |
+| Database      | SQLite (WAL mode)                                        | One file on disk. When to move to Postgres: `database-standards.md` section 8 |
+| DB access     | SQLx (`sqlite`, `migrate`, `macros`)                     | Plain SQL migrations in `migrations/`                                         |
+| Errors        | `thiserror`                                              | One `AppError` for all handlers                                               |
+| Logs          | `tracing` + `tracing-subscriber`                         | Readable text locally, one-line JSON in production                            |
+| Configuration | Environment variables, `dotenvy` reads `.env` locally    |                                                                               |
+| Testing       | `cargo test`, integration tests call the router directly | `tower::ServiceExt::oneshot`, no network port opened                          |
+| Deployment    | Docker Compose or systemd, Caddy handles HTTPS           | `deployment.md`                                                               |
 
-## 3. Cấu trúc
+## 3. Structure
 
 ```
 src/
-├─ main.rs              # khởi động, không chứa logic
+├─ main.rs              # startup, no logic
 ├─ lib.rs               # AppState, app(state, &config) -> Router
 ├─ config.rs            # Config::from_env() -> Result<Config, ConfigError>
-├─ db.rs                # connect(url) -> SqlitePool, chạy migration
+├─ db.rs                # connect(url) -> SqlitePool, runs migrations
 ├─ error.rs             # AppError + IntoResponse
 ├─ routes/
-│  ├─ mod.rs            # router(): đăng ký mọi route
+│  ├─ mod.rs            # router(): registers every route
 │  ├─ health.rs
-│  └─ orders.rs         # handler của nhóm orders
-└─ orders/              # nghiệp vụ thuần của orders (không axum, không sqlx)
-   └─ mod.rs            # hàm + #[cfg(test)] mod tests
+│  └─ orders.rs         # handlers of the orders group
+└─ orders/              # pure business logic of orders (no axum, no sqlx)
+   └─ mod.rs            # functions + #[cfg(test)] mod tests
 migrations/0001_orders.sql
-tests/orders.rs         # test tích hợp qua router
+tests/orders.rs         # integration tests through the router
 ```
 
-- `main.rs` là crate nhị phân mỏng; mọi thứ khác nằm trong crate thư viện (`lib.rs`) để `tests/` dùng lại đúng `app()` như production.
-- Module nghiệp vụ không import `axum`, `sqlx`, `tokio`, không đọc env, không gọi giờ hệ thống. Handler đọc dữ liệu, gọi hàm thuần, ghi kết quả.
-- Truy vấn dùng lại ở nhiều handler thì đặt cạnh tính năng (ví dụ `src/orders/queries.rs`), hàm nhận `&SqlitePool` hoặc `&mut SqliteConnection` làm tham số đầu.
-- Thêm một API mới: migration (nếu cần bảng) → module nghiệp vụ có test → handler trong `routes/<nhóm>.rs` trả `Result<_, AppError>` → đăng ký ở `routes/mod.rs` → test trong `tests/`.
+- `main.rs` is a thin binary crate; everything else is in the library crate (`lib.rs`) so `tests/` reuses exactly the same `app()` as production.
+- Business modules do not import `axum`, `sqlx`, `tokio`, do not read env, do not call the system clock. The handler reads data, calls the pure function, writes the result.
+- Queries reused by several handlers go next to the feature (for example `src/orders/queries.rs`); the functions take `&SqlitePool` or `&mut SqliteConnection` as the first parameter.
+- Adding a new API: migration (if a table is needed) → business module with tests → handler in `routes/<group>.rs` returning `Result<_, AppError>` → register in `routes/mod.rs` → tests in `tests/`.
 
-## 4. Khởi động và tắt
+## 4. Startup and shutdown
 
-Thứ tự trong `main.rs`:
+Order in `main.rs`:
 
-1. `dotenvy::dotenv()` (bỏ qua nếu không có file; trên VPS biến đến từ systemd hoặc Docker).
-2. `Config::from_env()?`: cấu hình sai thì thoát ngay.
-3. Khởi tạo `tracing` theo `LOG_FORMAT` và `RUST_LOG`.
-4. `db::connect()`: tạo thư mục chứa file DB nếu thiếu, mở pool, chạy migration.
+1. `dotenvy::dotenv()` (ignored if there is no file; on the VPS the variables come from systemd or Docker).
+2. `Config::from_env()?`: exit immediately if the configuration is wrong.
+3. Initialize `tracing` from `LOG_FORMAT` and `RUST_LOG`.
+4. `db::connect()`: create the folder holding the DB file if missing, open the pool, run migrations.
 5. Bind `TcpListener`, `axum::serve(...).with_graceful_shutdown(...)`.
-6. Nhận Ctrl+C hoặc SIGTERM (systemd, Docker gửi khi dừng) thì ngừng nhận request mới, chờ request đang chạy xong, rồi `pool.close().await` để SQLite ghi WAL vào file chính.
+6. On Ctrl+C or SIGTERM (sent by systemd and Docker when stopping), stop accepting new requests, wait for running requests to finish, then `pool.close().await` so SQLite writes the WAL into the main file.
 
-## 5. AppState và middleware
+## 5. AppState and middleware
 
-- `AppState` chỉ chứa thứ dùng chung, rẻ khi clone (`SqlitePool` vốn đếm tham chiếu). Không để `Mutex<HashMap>` làm cache hay bộ đếm khi chưa có lý do; dữ liệu cần bền thì để trong DB.
-- Thứ tự layer: trong Axum, layer thêm **sau** bọc **ngoài**. Thứ tự hiện tại, từ ngoài vào trong:
+- `AppState` holds only shared things that are cheap to clone (`SqlitePool` is already reference-counted). Do not use a `Mutex<HashMap>` as a cache or counter without a reason; data that must persist goes in the DB.
+- Layer order: in Axum, a layer added **later** wraps on the **outside**. Current order, from the outside in:
 
-| Layer (ngoài → trong)       | Vì sao ở vị trí này                                                                                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SetRequestIdLayer`         | Gắn `x-request-id` trước khi log, để mọi dòng log có id (client gửi sẵn thì giữ nguyên)                                                                            |
-| `TraceLayer`                | Log mọi request ở mức INFO, kể cả request bị chặn bởi CORS, timeout, giới hạn. Span `middleware::request_span` chỉ ghi method, đường dẫn (không query), request id |
-| `PropagateRequestIdLayer`   | Trả `x-request-id` cho client để đối chiếu log                                                                                                                     |
-| `SetResponseHeaderLayer` ×3 | `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` (chỉ khi route chưa tự đặt). HSTS đặt ở Caddy                         |
-| `CorsLayer`                 | Trả lời preflight trước khi tốn công xử lý                                                                                                                         |
-| `CompressionLayer`          | Nén phản hồi                                                                                                                                                       |
-| `map_response(json_errors)` | Lỗi sinh ngoài handler (404 route, 405, 408, 413, JSON sai dạng) thành `{"error"}`. Đặt ngoài `TimeoutLayer` để bắt được 408                                       |
-| `CatchPanicLayer`           | Handler panic thì trả 500 cho riêng request đó, nội dung panic chỉ vào log. Cần `panic` mặc định (unwind) ở `[profile.release]`, không `abort`                     |
-| `TimeoutLayer` (408)        | Cắt request chạy quá `REQUEST_TIMEOUT_SECS`                                                                                                                        |
-| `RequestBodyLimitLayer`     | Từ chối body quá `BODY_LIMIT_BYTES` trước khi handler đọc                                                                                                          |
+| Layer (outside → inside)    | Why it is at this position                                                                                                                                                             |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SetRequestIdLayer`         | Attaches `x-request-id` before logging, so every log line has an id (kept as is if the client sent one)                                                                                |
+| `TraceLayer`                | Logs every request at INFO level, including requests blocked by CORS, timeout or limits. The `middleware::request_span` span records only the method, path (without query), request id |
+| `PropagateRequestIdLayer`   | Returns `x-request-id` to the client for matching against the log                                                                                                                      |
+| `SetResponseHeaderLayer` ×3 | `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` (only when the route has not set it). HSTS is set in Caddy                                |
+| `CorsLayer`                 | Answers preflight before spending work on processing                                                                                                                                   |
+| `CompressionLayer`          | Compresses responses                                                                                                                                                                   |
+| `map_response(json_errors)` | Turns errors produced outside handlers (404 route, 405, 408, 413, malformed JSON) into `{"error"}`. Placed outside `TimeoutLayer` to catch the 408                                     |
+| `CatchPanicLayer`           | When a handler panics, returns 500 for that request only; the panic message goes only to the log. Needs the default `panic` (unwind) in `[profile.release]`, not `abort`               |
+| `TimeoutLayer` (408)        | Cuts off requests running longer than `REQUEST_TIMEOUT_SECS`                                                                                                                           |
+| `RequestBodyLimitLayer`     | Rejects bodies over `BODY_LIMIT_BYTES` before the handler reads them                                                                                                                   |
 
-- **Kiểm quyền (guard)** không phải layer mà là extractor (`AuthUser`, `AdminUser`), xem `security.md` mục 1: route nào cần quyền thì handler có tham số đó. Chưa có vì chưa có endpoint cần đăng nhập.
+- **The permission check (guard)** is not a layer but an extractor (`AuthUser`, `AdminUser`), see `security.md` section 1: a route that needs permissions has that parameter in its handler. It does not exist yet because no endpoint needs login yet.
 
-- Thêm middleware mới thì ghi vào bảng này và có test chứng minh nó chạy (ví dụ test kiểm header).
+- When adding new middleware, record it in this table and have a test that proves it runs (for example a test that checks the header).
 
-## 6. Cấu hình
+## 6. Configuration
 
-| Biến                   | Mặc định trong mẫu                | Ghi chú                                                  |
-| ---------------------- | --------------------------------- | -------------------------------------------------------- |
-| `HOST`, `PORT`         | `127.0.0.1`, `8080`               | Trong Docker là `0.0.0.0`, cổng map ra `127.0.0.1`       |
-| `DATABASE_URL`         | `sqlite://data/<app>.db`          | File được tạo nếu chưa có                                |
-| `CORS_ORIGINS`         | Các `http://localhost:<cổng>` dev | Danh sách cách nhau dấu phẩy; production chỉ domain thật |
-| `REQUEST_TIMEOUT_SECS` | `15`                              |                                                          |
-| `BODY_LIMIT_BYTES`     | `65536`                           |                                                          |
-| `LOG_FORMAT`           | `text`                            | `json` ở production                                      |
-| `RUST_LOG`             | `<crate>=info,tower_http=info`    | Bộ lọc của `tracing-subscriber`                          |
+| Variable               | Default in the template                | Notes                                                 |
+| ---------------------- | -------------------------------------- | ----------------------------------------------------- |
+| `HOST`, `PORT`         | `127.0.0.1`, `8080`                    | In Docker it is `0.0.0.0`, port mapped to `127.0.0.1` |
+| `DATABASE_URL`         | `sqlite://data/<app>.db`               | The file is created if it does not exist              |
+| `CORS_ORIGINS`         | The dev `http://localhost:<port>` URLs | Comma-separated list; only real domains in production |
+| `REQUEST_TIMEOUT_SECS` | `15`                                   |                                                       |
+| `BODY_LIMIT_BYTES`     | `65536`                                |                                                       |
+| `LOG_FORMAT`           | `text`                                 | `json` in production                                  |
+| `RUST_LOG`             | `<crate>=info,tower_http=info`         | `tracing-subscriber` filter                           |
 
-- Biến mới: thêm vào `Config`, đọc và parse trong `from_env()`, thêm vào `.env.example` cùng PR. Không gọi `std::env::var` rải rác trong handler.
+- New variable: add it to `Config`, read and parse it in `from_env()`, add it to `.env.example` in the same PR. Do not scatter `std::env::var` calls across handlers.
 
-## 7. Kiểm thử
+## 7. Testing
 
-| Loại           | Ở đâu                                           | Dùng cho                                                                 |
-| -------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
-| Unit           | `#[cfg(test)] mod tests` trong module nghiệp vụ | Mọi nhánh logic của hàm thuần                                            |
-| Tích hợp (API) | `tests/*.rs`                                    | Gọi `app(...)` bằng `oneshot`: mã trạng thái, JSON, header, CORS, ghi DB |
+| Kind              | Where                                           | Used for                                                                    |
+| ----------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
+| Unit              | `#[cfg(test)] mod tests` in the business module | Every logic branch of the pure functions                                    |
+| Integration (API) | `tests/*.rs`                                    | Call `app(...)` with `oneshot`: status code, JSON, headers, CORS, DB writes |
 
-- Mỗi test tích hợp tạo **một file DB riêng** trong thư mục tạm (đã migrate). Không dùng `sqlite::memory:` với pool: mỗi kết nối trong pool sẽ có một DB trống riêng.
-- Test không gọi mạng, không phụ thuộc thứ tự chạy.
+- Each integration test creates **its own DB file** in the temp folder (already migrated). Do not use `sqlite::memory:` with a pool: each connection in the pool would get its own empty DB.
+- Tests make no network calls and do not depend on run order.

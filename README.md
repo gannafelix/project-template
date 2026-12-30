@@ -1,129 +1,134 @@
-# Template quy chuẩn dự án
+# Project standards template
 
-Bộ quy chuẩn làm việc dùng chung cho người và AI agent (Claude Code), đóng gói để mọi dự án mới có sẵn từ ngày đầu:
-quy trình git, kiểm thử, bảo mật, tài liệu, và các hàng rào tự động để agent không làm sai.
+A shared set of working standards for people and AI agents (Claude Code), packaged so every new project has them from day
+one: git workflow, testing, security, docs, and automatic guardrails that keep agents from doing the wrong thing.
 
-Template gồm hai phần:
+The template has two parts:
 
-- **Lõi** (`core/`): không phụ thuộc công nghệ, dự án nào cũng nhận.
-- **Stack** (`stacks/<tên>/`): phần riêng của một công nghệ: lệnh, quy chuẩn kỹ thuật, khung code chạy được, CI.
+- **Core** (`core/`): technology-independent, every project gets it.
+- **Stack** (`stacks/<name>/`): the part specific to one technology: commands, technical standards, a working code
+  skeleton, CI.
 
-## Dự án nhận được gì
+## What a project gets
 
-| Nhóm               | Nội dung                                                                                                                             | Đọc thêm                |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
-| Quy trình git      | Nhánh `feat/…` → `staging` → `main`, chỉ gộp qua PR. Lệnh `git-flow.mjs start` / `ship` / `release`. Hook và ruleset chặn đẩy thẳng  | `docs/11`               |
-| Kiểm thử           | Quy chuẩn unit, integration, E2E. CI chặn commit `fix` không kèm test, chặn xóa hay skip test. Mutation test hằng tuần               | `docs/12`               |
-| Bảo mật            | Checklist, quét secret (gitleaks, hook pre-commit), Dependabot, đánh dấu vùng rủi ro trong `CODEOWNERS`                              | `docs/13`               |
-| Tài liệu           | Nhật ký yêu cầu (mã REQ), sổ quy tắc nghiệp vụ (mã BR), quyết định kỹ thuật (ADR). CI kiểm mã nhắc trong code có trong sổ            | `docs/10`, `docs/14`    |
-| Sơ đồ              | C4, ERD, sequence, state… bằng Mermaid, đi cùng code. Bản đẹp để trình bày bằng plugin diagram-design                                | `docs/15`               |
-| AI agent           | `AGENTS.md`, skill (đặc tả, thiết kế test, vẽ sơ đồ, hoàn tất), subagent review và kiểm chứng, lệnh bị cấm, hook kiểm trước khi dừng | `AGENTS.md`, `.claude/` |
-| Claude trên GitHub | Gắn nhãn `claude-review` để Claude review PR, hoặc comment `@claude`. Chạy bằng gói thuê bao, không tốn tiền API                     | `docs/11` mục 8         |
-| Làm nhóm           | Nhận việc qua issue, xem ai đang sửa chỗ nào, cách tránh và xử lý conflict. Tự mở issue nhắc khi dự án có người thứ 2                | `docs/17`               |
+| Area             | Content                                                                                                                                                                                | Read more                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Git workflow     | Branches `feat/…` → `staging` → `main`, merged only through PRs. Commands `git-flow.mjs start` / `ship` / `release`. Hooks and a ruleset block direct pushes                           | `docs/11`                       |
+| Testing          | Unit, integration and E2E standards. CI blocks `fix` commits without tests, and deleted or skipped tests. Weekly mutation tests                                                        | `docs/12`                       |
+| Security         | Checklist, secret scanning (gitleaks, pre-commit hook), Dependabot, high-risk areas marked in `CODEOWNERS`                                                                             | `docs/13`                       |
+| Docs             | Requirements log (REQ codes), business rule register (BR codes), technical decisions (ADR), known issues with one file each. CI checks that codes cited in code exist in the registers | `docs/09`, `docs/10`, `docs/14` |
+| Diagrams         | C4, ERD, sequence, state… in Mermaid, next to the code. Polished versions for presentations with the diagram-design plugin                                                             | `docs/15`                       |
+| AI agents        | `AGENTS.md`, skills (spec, test design, diagrams, finish), review and verification subagents, blocked commands, a check hook before stopping                                           | `AGENTS.md`, `.claude/`         |
+| Claude on GitHub | Add the `claude-review` label to have Claude review a PR, or comment `@claude`. Runs on a subscription, no API cost                                                                    | `docs/11` section 8             |
+| Teamwork         | Take work through issues, see who is changing what, avoid and resolve conflicts. Opens a reminder issue when a second person joins                                                     | `docs/17`                       |
 
-## Stack có sẵn
+## Available stacks
 
-| Stack               | Công nghệ                                                                                                  |
-| ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `nextjs-cloudflare` | Next.js (vinext) trên Cloudflare Workers, pnpm monorepo, TypeScript, Tailwind, Drizzle + Postgres          |
-| `nextjs-npm`        | Một app Next.js (App Router) dùng npm, TypeScript, Tailwind. **Chỉ áp lên app có sẵn** (xem bên dưới)      |
-| `rust-axum`         | Rust + Axum + SQLx (SQLite), Docker. Máy Windows thiếu MSVC thì cargo tự chạy trong Docker                 |
-| `dotnet-postgres`   | C# .NET 10: ASP.NET Core + EF Core + PostgreSQL, app Windows WPF, Docker Compose + Caddy (test cần Docker) |
+| Stack               | Technology                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `nextjs-cloudflare` | Next.js (vinext) on Cloudflare Workers, pnpm monorepo, TypeScript, Tailwind, Drizzle + Postgres                   |
+| `nextjs-npm`        | A single Next.js app (App Router) with npm, TypeScript, Tailwind. **Only applies to an existing app** (see below) |
+| `rust-axum`         | Rust + Axum + SQLx (SQLite), Docker. On Windows without MSVC, cargo runs in Docker automatically                  |
+| `dotnet-postgres`   | C# .NET 10: ASP.NET Core + EF Core + PostgreSQL, a Windows WPF app, Docker Compose + Caddy (tests need Docker)    |
 
-Cần công nghệ khác (Python, Go…): thêm stack theo `stacks/_mau/README.md`, không phải sửa lõi.
+Need another technology (Python, Go…)? Add a stack per `stacks/_mau/README.md`; the core does not change.
 
-## Tạo dự án mới
+## Create a new project
 
-1. Trên GitHub bấm **Use this template** → tạo repo (nên để private) → clone về máy.
-2. Dựng dự án ngay trong thư mục vừa clone:
+1. On GitHub click **Use this template** → create the repo (preferably private) → clone it.
+2. Create the project right in the cloned folder:
 
    ```bash
-   node init.mjs <stack> --name "Tên dự án"                  # tên mã tự suy ra: ten-du-an
-   node init.mjs <stack> --name "Tên dự án" --slug <tên-mã>  # hoặc tự đặt tên mã
+   node init.mjs <stack> --name "Project name"                     # code name derived from it: project-name
+   node init.mjs <stack> --name "Project name" --slug <code-name>  # or choose the code name
    ```
 
-   init tự xóa phần chỉ dùng cho template (`core/`, `stacks/`, `tools/`, `init.mjs`…).
+   init deletes the parts only the template needs (`core/`, `stacks/`, `tools/`, `init.mjs`…).
 
-3. Chạy lệnh cài đặt và kiểm tra mà init in ra ở cuối (ví dụ `pnpm install` rồi `pnpm check`), commit lần đầu.
-4. Tạo nhánh `staging` từ `main` và đẩy lên. Từ đây mọi PR đều vào `staging`.
+3. Run the install and check commands init prints at the end (for example `pnpm install`, then `pnpm check`), then make the
+   first commit.
+4. Create the `staging` branch from `main` and push it. From here on every PR goes into `staging`.
 
-**Riêng `nextjs-npm`:** tạo app trước bằng `npx create-next-app@latest`, xóa `eslint.config.mjs`, `next.config.ts`,
-`README.md` mặc định của nó, rồi chạy init với `--target .`.
+**For `nextjs-npm` only:** create the app first with `npx create-next-app@latest`, delete its default `eslint.config.mjs`,
+`next.config.ts` and `README.md`, then run init with `--target .`.
 
-## Áp lên dự án có sẵn
+## Apply to an existing project
 
 ```bash
-node init.mjs nextjs-cloudflare --name "Tên dự án" --target ../du-an-cu
+node init.mjs nextjs-cloudflare --name "Project name" --target ../old-project
 ```
 
-- File đã có **không bị ghi đè** (thêm `--force` nếu muốn). init in danh sách file bỏ qua để bạn gộp tay, thường là
-  `README.md`, cấu hình lint, CI.
-- Tự gộp: `AGENTS.md` (nội dung cũ giữ ở cuối), `.gitignore`, `.gitattributes` (chỉ thêm dòng thiếu), `package.json`
-  (thêm script và gói còn thiếu, báo khóa khác chuẩn).
-- Sau đó: format cả dự án trong **một commit riêng** (ghi hash vào `.git-blame-ignore-revs`), xóa thư mục tự sinh
-  (`.next`, `target`…), chạy lệnh kiểm tra như máy mới clone rồi mới đẩy.
+- Existing files are **not overwritten** (add `--force` if you want that). init lists the skipped files for you to merge by
+  hand, usually `README.md`, lint config and CI.
+- Merged automatically: `AGENTS.md` (old content kept at the end), `.gitignore`, `.gitattributes` (only missing lines
+  added), `package.json` (missing scripts and packages added, keys that differ from the standard reported).
+- Afterwards: format the whole project in **a separate commit** (record its hash in `.git-blame-ignore-revs`), delete
+  generated folders (`.next`, `target`…), and run the check command like a fresh clone before pushing.
 
-## Cập nhật khi template có bản mới
+## Update when the template changes
 
-Trong dự án đã dựng, trên một nhánh riêng, khi không còn thay đổi chưa commit:
+In a project created from the template, on its own branch, with nothing uncommitted:
 
 ```bash
 node ../project-template/update.mjs --target .
 ```
 
-update gộp ba bên từng file: file bạn chưa sửa thì nhận bản mới, đã sửa thì gộp, đụng cùng chỗ thì để dấu
-`<<<<<<<` và báo. Không đụng `README.md` và file riêng của dự án. Xong thì `git diff` → sửa xung đột → format →
-kiểm tra → commit.
+update three-way merges file by file: files you did not change take the new version, files you changed are merged, and
+overlapping edits get `<<<<<<<` markers and are reported. It does not touch `README.md` or the project's own files. Then:
+`git diff` → fix conflicts → format → check → commit.
 
 <details>
-<summary>Dự án dựng trước khi có <code>.template.json</code></summary>
+<summary>Projects created before <code>.template.json</code> existed</summary>
 
-Tạo tay `.template.json` (`stack`, `name`, `slug`, `ownFiles`) rồi chạy update kèm
-`--from <commit template gần ngày áp>`. Repo tạo bằng "Use this template" không cần: update tự tìm commit gốc.
+Create `.template.json` by hand (`stack`, `name`, `slug`, `ownFiles`), then run update with
+`--from <template commit near the day it was applied>`. Repos made with "Use this template" do not need this: update finds
+the base commit by itself.
 
 </details>
 
-## Báo lỗi, đề xuất tính năng
+## Report bugs, suggest features
 
-- Mở issue bằng mẫu **Báo lỗi** hoặc **Đề xuất tính năng**. Issue mới gắn nhãn `pending-approval`; chủ repo đổi sang
-  `approved` khi đồng ý làm, hoặc đóng kèm lý do. Cách mở PR: [CONTRIBUTING](.github/CONTRIBUTING.md).
-- Lỗ hổng bảo mật: báo kín theo [SECURITY](.github/SECURITY.md), không mở issue công khai.
+- Open an issue with the **Bug report** or **Feature request** form. New issues get the `pending-approval` label; the repo
+  owner changes it to `approved` when they agree, or closes the issue with a reason. How to open a PR:
+  [CONTRIBUTING](.github/CONTRIBUTING.md).
+- Security vulnerabilities: report privately per [SECURITY](.github/SECURITY.md), do not open a public issue.
 
-## Phát triển template
+## Develop the template
 
 <details>
-<summary>Cách template hoạt động</summary>
+<summary>How the template works</summary>
 
-- `stack.json` ở gốc dự án là chỗ duy nhất khai báo lệnh (`commands.install`, `check`, `e2e`…) và công cụ chạy lên
-  từng file vừa sửa (`fileHooks`). Hook, skill, script đều đọc từ đây, không ghi cứng `pnpm` hay `cargo`.
-- `AGENTS.md` của lõi có chỗ cắm `<!-- STACK:DOCS -->` và `<!-- STACK:RULES -->`, init điền bằng `AGENTS.stack.md`
-  của stack. `dependabot.yml`, `gitignore` của stack nối vào file của lõi; `docs/` của stack chép vào `docs/stack/`.
-- Token trong file: `{{PROJECT_NAME}}` → `--name`; `{{SLUG}}` → `ten-du-an`; `{{SLUG_SNAKE}}` → `ten_du_an`;
-  `{{SLUG_PASCAL}}` → `TenDuAn`. Tên file chứa `__SLUG__` đổi theo tên mã. File nhị phân giữ nguyên.
-- init ghi `.template.json` (phiên bản template, stack, tên, file có từ trước) để update biết gộp từ đâu.
+- `stack.json` at the project root is the only place that declares commands (`commands.install`, `check`, `e2e`…) and the
+  tools run on each edited file (`fileHooks`). Hooks, skills and scripts all read it; none hardcode `pnpm` or `cargo`.
+- The core's `AGENTS.md` has the slots `<!-- STACK:DOCS -->` and `<!-- STACK:RULES -->`, which init fills from the stack's
+  `AGENTS.stack.md`. The stack's `dependabot.yml` and `gitignore` are appended to the core's files; its `docs/` is copied to
+  `docs/stack/`.
+- Tokens in files: `{{PROJECT_NAME}}` → `--name`; `{{SLUG}}` → `project-name`; `{{SLUG_SNAKE}}` → `project_name`;
+  `{{SLUG_PASCAL}}` → `ProjectName`. File names containing `__SLUG__` get the code name. Binary files stay as they are.
+- init writes `.template.json` (template version, stack, name, files the project had before) so update knows the merge base.
 
 </details>
 
 <details>
-<summary>Kiểm stack và giữ phiên bản mới</summary>
+<summary>Test stacks and keep versions fresh</summary>
 
 ```bash
-node --test tools/*.test.mjs             # test init, git-flow, các script kiểm tra
-node tools/test-stack.mjs <stack>        # dựng vào thư mục tạm → install → format → check, như người dùng thật
-node tools/update-versions.mjs --check   # liệt kê action và gói npm đã cũ trong khung của mọi stack
-node tools/update-versions.mjs           # nâng trong cùng major, rồi chạy test-stack
+node --test tools/*.test.mjs             # tests for init, update, git-flow and the check scripts
+node tools/test-stack.mjs <stack>        # create in a temp folder → install → format → check, like a real user
+node tools/update-versions.mjs --check   # list outdated actions and npm packages in every stack's skeleton
+node tools/update-versions.mjs           # upgrade within the same major, then run test-stack
 ```
 
-- CI (`.github/workflows/template.yml`) chạy test-stack cho mọi stack khi push, mở PR và hằng tuần, vì phụ thuộc tự
-  trôi phiên bản dù template không đổi. Thêm stack mới: thêm vào ma trận của workflow **và** vào danh sách check bắt
-  buộc của ruleset bảo vệ `main`.
-- Dependabot không quét được khung của stack, nên CI chạy `update-versions --check` hằng tuần: đỏ là có bản mới. Bản
-  major mới chỉ được liệt kê, không tự nâng.
-- Mọi thay đổi vào `main` đi qua PR, CI phải xanh.
+- CI (`.github/workflows/template.yml`) runs test-stack for every stack on push, on PRs and weekly, because dependencies
+  drift even when the template does not change. For a new stack: add it to the workflow's matrix **and** to the required
+  checks of the ruleset protecting `main`.
+- Dependabot cannot scan the stacks' skeletons, so CI runs `update-versions --check` weekly: red means there are new
+  versions. New majors are only listed, never upgraded automatically.
+- Every change to `main` goes through a PR with green CI.
 
 </details>
 
 ## License
 
-[MIT-0](LICENSE): dùng, sửa, bán đều được, không cần ghi nguồn. init xóa `LICENSE` khi dựng dự án; mỗi dự án tự chọn
-license riêng.
+[MIT-0](LICENSE): use, modify, sell, no attribution needed. init deletes `LICENSE` when creating a project; each project
+chooses its own license.

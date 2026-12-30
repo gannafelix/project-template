@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// Vitest chỉ cho logic thuần (lib/, không DOM). Giao diện kiểm bằng Playwright trên bản build (e2e/).
+// Vitest is only for pure logic (lib/, no DOM). The UI is checked with Playwright on the build (e2e/).
 export default defineConfig({
   resolve: { alias: { "@": import.meta.dirname } },
   test: {

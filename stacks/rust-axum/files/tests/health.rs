@@ -1,4 +1,4 @@
-// Test được phép unwrap/expect: hỏng thì panic chính là báo test đỏ (docs/stack/rust-standards.md).
+// Tests may use unwrap/expect: a panic is the test failure report (docs/stack/rust-standards.md).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -23,7 +23,7 @@ async fn test_app() -> axum::Router {
     let pool = db::connect(&format!("sqlite://{}", path.display()))
         .await
         .expect("database");
-    // Cấu hình mặc định cố định: không phụ thuộc biến môi trường của máy chạy test.
+    // Fixed default configuration: does not depend on the environment variables of the machine running the tests.
     let config = Config::from_lookup(|_| None).expect("config");
     app(AppState { db: pool }, &config)
 }

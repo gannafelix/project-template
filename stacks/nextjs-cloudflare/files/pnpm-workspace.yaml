@@ -7,7 +7,8 @@ allowBuilds:
   esbuild: true
 
 overrides:
-  # Một bản postgres cho cả repo: app không khai báo postgres, pnpm tự cài peer của drizzle-orm bằng bản cũ trong
-  # lockfile, sinh hai bản drizzle-orm và ESLint báo no-unsafe-class-instance-assignment (docs/stack/known-issues.md).
-  # Nâng postgres ở packages/db thì nâng số này theo.
+  # One postgres version for the whole repo: apps do not declare postgres, so pnpm installs the peer of drizzle-orm from
+  # the old version in the lockfile, which creates two copies of drizzle-orm and ESLint reports
+  # no-unsafe-class-instance-assignment (docs/stack/known-issues.md).
+  # When upgrading postgres in packages/db, raise this number too.
   postgres: "^4.2.0"

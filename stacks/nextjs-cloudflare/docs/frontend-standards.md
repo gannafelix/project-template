@@ -1,184 +1,184 @@
-# Quy chuẩn frontend (stack nextjs-cloudflare)
+# Frontend standards (stack nextjs-cloudflare)
 
-> Bổ sung cho `docs/06-coding-standards.md`, áp dụng cho mọi app trong `apps/` (Next.js App Router qua vinext, React 19, Tailwind v4, shadcn/ui).
+> Extends `docs/06-coding-standards.md`, applies to every app in `apps/` (Next.js App Router on vinext, React 19, Tailwind v4, shadcn/ui).
 
-Frontend thường rối khi lớn dần vì 4 nguyên nhân: **state đặt sai chỗ**, **component phình to**, **logic lẫn vào giao diện**, và **style mỗi nơi một kiểu**. Mỗi mục dưới đây chặn một nguyên nhân.
+Frontends usually get messy as they grow for 4 reasons: **state in the wrong place**, **bloated components**, **logic mixed into the UI**, and **a different style everywhere**. Each section below blocks one cause.
 
-## 1. Server trước, client khi thật sự cần
+## 1. Server first, client only when truly needed
 
-| Loại                                  | Mặc định                                        | Chỉ dùng khi                                                                 |
-| ------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
-| **Server Component**                  | Mọi trang, layout, danh sách, bảng, chi tiết    |                                                                              |
-| **Client Component** (`"use client"`) | Không                                           | Cần state, sự kiện (onClick, onChange), hook trình duyệt, hiệu ứng tương tác |
+| Type                                  | Default                                 | Use only when                                                                  |
+| ------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------ |
+| **Server Component**                  | Every page, layout, list, table, detail |                                                                                |
+| **Client Component** (`"use client"`) | No                                      | It needs state, events (onClick, onChange), browser hooks, interactive effects |
 
-- Đặt `"use client"` ở **lá** của cây component, càng nhỏ càng tốt. Ví dụ: chỉ nút "Thêm vào giỏ" là client, cả thẻ sản phẩm vẫn là server.
-- Client Component **không** import code chỉ chạy ở server (`@app/db`, `lib/session`, `cloudflare:workers`).
-- Dữ liệu truyền từ server sang client phải **tuần tự hóa được**: không truyền hàm, class hay Date chưa chuyển đổi. Chỉ truyền đúng các trường cần, không truyền cả object DB.
-- **Props của Server Component có thể nằm trong payload RSC** gửi xuống trình duyệt. Dữ liệu nhạy cảm phải được lọc/che ngay sau khi đọc từ DB, trước khi tới bất kỳ component nào.
+- Put `"use client"` at the **leaves** of the component tree, as small as possible. Example: only the "Add to cart" button is client, the whole product card stays server.
+- Client Components do **not** import server-only code (`@app/db`, `lib/session`, `cloudflare:workers`).
+- Data passed from server to client must be **serializable**: do not pass functions, classes or unconverted Dates. Pass only the fields needed, not the whole DB object.
+- **Props of a Server Component may end up in the RSC payload** sent to the browser. Sensitive data must be filtered/masked right after it is read from the DB, before it reaches any component.
 
-## 2. State đặt đúng chỗ
+## 2. State in the right place
 
-| #   | Nơi lưu                                      | Dùng cho                                                      | Ví dụ                                  |
-| --- | -------------------------------------------- | ------------------------------------------------------------- | -------------------------------------- |
-| 1   | **Server** (DB, đọc trong Server Component)  | Dữ liệu nghiệp vụ                                             | Danh sách đơn hàng, thống kê           |
-| 2   | **URL** (`searchParams`)                     | Bộ lọc, tìm kiếm, phân trang, tab đang chọn                   | `/don-hang?trang-thai=pending&trang=2` |
-| 3   | **Form và server action** (`useActionState`) | Kết quả gửi form, lỗi từng ô                                  | Form tạo đơn                           |
-| 4   | **State cục bộ** (`useState`)                | Trạng thái giao diện tạm thời                                 | Mở/đóng dialog                         |
-| 5   | **Context**                                  | Rất hiếm: giá trị dùng ở nhiều tầng mà không đổi thường xuyên | Theme                                  |
+| #   | Where                                         | Used for                                                       | Example                                |
+| --- | --------------------------------------------- | -------------------------------------------------------------- | -------------------------------------- |
+| 1   | **Server** (DB, read in a Server Component)   | Business data                                                  | Order list, statistics                 |
+| 2   | **URL** (`searchParams`)                      | Filters, search, pagination, selected tab                      | `/don-hang?trang-thai=pending&trang=2` |
+| 3   | **Form and server action** (`useActionState`) | Form submit result, per-field errors                           | Order creation form                    |
+| 4   | **Local state** (`useState`)                  | Temporary UI state                                             | Open/close a dialog                    |
+| 5   | **Context**                                   | Very rare: values used at many levels that do not change often | Theme                                  |
 
-- **Không dùng thư viện state toàn cục** (Redux, Zustand…) khi chưa có nhu cầu thật.
-- **Không fetch dữ liệu trong `useEffect`.** Đọc trong Server Component, ghi qua server action. Ghi một chiều sau khi hiện trang (beacon thống kê) thì được.
-- Bộ lọc trên URL thì: tải lại không mất, chia sẻ link được, nút quay lại đúng. Form lọc nên là `<form method="get">` thường, chạy được khi chưa có JavaScript.
-- Không sao chép props vào state (`useState(props.value)`). Tính trực tiếp khi render.
+- **Do not use a global state library** (Redux, Zustand…) without a real need.
+- **Do not fetch data in `useEffect`.** Read in a Server Component, write through a server action. One-way writes after the page is shown (analytics beacons) are fine.
+- With filters in the URL: a reload does not lose them, links can be shared, the back button works correctly. A filter form should be a plain `<form method="get">` that works before JavaScript is available.
+- Do not copy props into state (`useState(props.value)`). Compute directly during render.
 
-## 3. Phân tầng component
+## 3. Component layers
 
 ```
-components/ui/          Tầng 1. Primitive (shadcn): Button, Input, Dialog…
-                        Không biết nghiệp vụ. Chỉ sửa khi đổi bộ nhận diện.
-components/             Tầng 2. Component dùng chung có hiểu nghiệp vụ:
+components/ui/          Layer 1. Primitives (shadcn): Button, Input, Dialog…
+                        Know nothing about the business. Change only when the brand identity changes.
+components/             Layer 2. Shared components that know the business:
                         OrderStatusBadge, PageHeader…
-features/<x>/components Tầng 3. Component riêng của một tính năng:
+features/<x>/components Layer 3. Components specific to one feature:
                         OrderForm, ReviewQueue…
-app/**/page.tsx         Tầng 4. Ghép trang: lấy dữ liệu, sắp xếp các component
+app/**/page.tsx         Layer 4. Page assembly: get data, arrange the components
 ```
 
-- Tầng dưới **không import** tầng trên. ESLint chặn.
-- Component chỉ dùng trong một feature thì để trong feature đó. Feature thứ hai cần đến mới chuyển lên `components/`.
+- A lower layer does **not import** a higher layer. ESLint blocks it.
+- A component used in only one feature stays in that feature. Move it up to `components/` only when a second feature needs it.
 
-## 4. Kích thước và thiết kế component
+## 4. Component size and design
 
-| Quy tắc              | Giới hạn                                                          |
-| -------------------- | ----------------------------------------------------------------- |
-| Một file component   | Khoảng **200 dòng**. Dài hơn thì tách                             |
-| Số props             | Khoảng **7**. Nhiều hơn thì gom nhóm hoặc dùng composition        |
-| Độ sâu JSX lồng nhau | Khoảng **4 tầng**. Sâu hơn thì tách component con                 |
-| Một component        | **Một trách nhiệm**: hiển thị, _hoặc_ điều phối, _hoặc_ nhập liệu |
+| Rule               | Limit                                                                |
+| ------------------ | -------------------------------------------------------------------- |
+| One component file | About **200 lines**. Split it if longer                              |
+| Number of props    | About **7**. If more, group them or use composition                  |
+| JSX nesting depth  | About **4 levels**. If deeper, extract child components              |
+| One component      | **One responsibility**: display, _or_ orchestration, _or_ data entry |
 
-- **Composition thay vì cấu hình:**
+- **Composition over configuration:**
   ```tsx
-  // Sai: <Card title="..." showFooter showIcon iconColor="red" footerAlign="right" />
-  // Đúng: <Card><CardHeader>…</CardHeader><CardFooter>…</CardFooter></Card>
+  // Wrong: <Card title="..." showFooter showIcon iconColor="red" footerAlign="right" />
+  // Right: <Card><CardHeader>…</CardHeader><CardFooter>…</CardFooter></Card>
   ```
-- **Biến thể dùng `cva`**, không dùng nhiều props boolean: `variant="danger"` thay cho `isDanger isLarge`.
-- Props là kiểu dữ liệu **hẹp**: `order: Pick<Order, "code" | "status">`.
-- Không định nghĩa component bên trong component khác. `key` dùng id ổn định.
-- Lớp nổi toàn màn hình (thanh tiến trình, toast, lớp phủ) gắn vào `<body>` bằng `createPortal`: phần tử `sticky` tạo stacking context riêng, z-index bên trong không vượt ra được.
+- **Variants use `cva`**, not many boolean props: `variant="danger"` instead of `isDanger isLarge`.
+- Props use **narrow** types: `order: Pick<Order, "code" | "status">`.
+- Do not define a component inside another component. `key` uses a stable id.
+- Full-screen floating layers (progress bar, toast, overlay) attach to `<body>` with `createPortal`: a `sticky` element creates its own stacking context, and z-index inside it cannot escape.
 
-## 5. Tách logic khỏi giao diện
+## 5. Separate logic from the UI
 
-- **Logic nghiệp vụ** (chuyển trạng thái, định dạng tiền, kiểm tra nội dung) nằm ở `packages/core`. Component chỉ gọi hàm đó.
-- **Logic tương tác phức tạp** ở client thì đưa vào custom hook `useXxx`. Component chỉ còn phần hiển thị.
-- **Đọc** ở `features/*/queries.ts`, **ghi** ở `features/*/actions.ts`. Không viết truy vấn trực tiếp trong `page.tsx`.
-- Nhãn hiển thị của enum (trạng thái, loại…) lấy từ `packages/core`. Không viết lại ở từng component.
+- **Business logic** (state transitions, money formatting, content checks) lives in `packages/core`. Components only call those functions.
+- **Complex interaction logic** on the client goes into a custom hook `useXxx`. The component keeps only the display part.
+- **Reads** in `features/*/queries.ts`, **writes** in `features/*/actions.ts`. Do not write queries directly in `page.tsx`.
+- Display labels of enums (status, type…) come from `packages/core`. Do not rewrite them in each component.
 
-## 6. Form
+## 6. Forms
 
 ```
-Client: <form action={formAction}>  ←  useActionState(serverAction, null)
-Server: kiểm quyền → schema.safeParse(formToObject(formData)) → core → DB → audit → revalidatePath
-Trả về: ActionResult { ok, error, fieldErrors }  →  hiện lỗi dưới từng ô + toast
+Client:  <form action={formAction}>  ←  useActionState(serverAction, null)
+Server:  check permissions → schema.safeParse(formToObject(formData)) → core → DB → audit → revalidatePath
+Returns: ActionResult { ok, error, fieldErrors }  →  show errors under each field + toast
 ```
 
-- **Một schema Zod cho mỗi form**, ở `features/<x>/schemas.ts`. Schema là nguồn sự thật duy nhất cho quy tắc nhập liệu.
-- Form vẫn gửi được khi JavaScript chưa tải xong: dùng `action` của `<form>`, không chỉ dựa vào `onClick`.
-- Mỗi ô có `<Label htmlFor>`, lỗi hiện ngay dưới ô (`aria-invalid`, `aria-describedby`).
-- Nút gửi vô hiệu hóa và hiện "Đang lưu…" khi đang gửi (`useFormStatus` hoặc `isPending`).
-- Thao tác nguy hiểm (xóa, khóa, hủy) phải có **hộp xác nhận**, nêu rõ hậu quả.
+- **One Zod schema per form**, in `features/<x>/schemas.ts`. The schema is the single source of truth for input rules.
+- The form can still be submitted before JavaScript has loaded: use the `action` of `<form>`, do not rely only on `onClick`.
+- Each field has a `<Label htmlFor>`, and errors show right under the field (`aria-invalid`, `aria-describedby`).
+- The submit button is disabled and shows "Đang lưu…" while submitting (`useFormStatus` or `isPending`).
+- Dangerous operations (delete, lock, cancel) must have a **confirmation dialog** that states the consequences clearly.
 
 ## 7. Style
 
-- **Chỉ dùng token của bộ nhận diện** qua class Tailwind: `bg-brand`, `text-ink-muted`, `bg-success-tint`… **Cấm** mã màu trực tiếp (`#0a4f8f`, `bg-[#...]`) và màu mặc định của Tailwind (`bg-blue-600`, `text-slate-500`). ESLint chặn.
-- Token khai báo ở `packages/theme`, và mỗi token màu phải có dòng `--color-<tên>: var(--<tên>)` trong `@theme inline` của `globals.css`, nếu không class không có tác dụng.
-- Gộp class bằng `cn()`. Không nối chuỗi class thủ công.
-- Không dùng `style={{…}}`, trừ giá trị động thật sự (phần trăm thanh tiến độ).
-- Giá trị tùy ý (`w-[37px]`) chỉ khi không có token. Lặp lại từ 2 lần thì thêm token.
-- Thứ tự class do `prettier-plugin-tailwindcss` sắp xếp.
-- **Mobile-first:** viết cho màn nhỏ trước, thêm `md:`, `lg:` cho màn lớn. Trang công khai dùng tốt ở chiều rộng 360px.
-- `<fieldset>` hoặc phần tử flex/grid chứa hàng cuộn ngang cần `min-w-0`. Phần tử `position: absolute` (kể cả `sr-only`) trong hàng cuộn cần cha `relative`. Nếu không, trang tràn ngang trên điện thoại.
-- Chuyển động chỉ dùng `transform` và `opacity`, bọc `motion-safe:`, tôn trọng `prefers-reduced-motion`.
+- **Use only brand identity tokens** through Tailwind classes: `bg-brand`, `text-ink-muted`, `bg-success-tint`… Direct color codes (`#0a4f8f`, `bg-[#...]`) and Tailwind default colors (`bg-blue-600`, `text-slate-500`) are **forbidden**. ESLint blocks them.
+- Tokens are declared in `packages/theme`, and each color token must have a `--color-<name>: var(--<name>)` line in the `@theme inline` of `globals.css`, otherwise the class has no effect.
+- Merge classes with `cn()`. Do not concatenate class strings by hand.
+- Do not use `style={{…}}`, except for truly dynamic values (progress bar percentage).
+- Arbitrary values (`w-[37px]`) only when there is no token. If repeated 2 times or more, add a token.
+- Class order is sorted by `prettier-plugin-tailwindcss`.
+- **Mobile-first:** write for small screens first, add `md:`, `lg:` for large screens. Public pages work well at a width of 360px.
+- A `<fieldset>` or flex/grid item that contains a horizontally scrolling row needs `min-w-0`. A `position: absolute` element (including `sr-only`) in a scrolling row needs a `relative` parent. Otherwise the page overflows horizontally on phones.
+- Motion uses only `transform` and `opacity`, wrapped in `motion-safe:`, and respects `prefers-reduced-motion`.
 
-## 8. Trạng thái màn hình (bắt buộc đủ 4)
+## 8. Screen states (all 4 are required)
 
-| Trạng thái     | Cách làm                                                                                |
-| -------------- | --------------------------------------------------------------------------------------- |
-| **Đang tải**   | `loading.tsx` của route, hoặc `<Suspense fallback>` với skeleton cùng bố cục            |
-| **Trống**      | `EmptyState` có lời nhắn rõ ràng và hành động tiếp theo                                 |
-| **Lỗi**        | `error.tsx` của route: thông báo thân thiện, có nút thử lại, không lộ chi tiết kỹ thuật |
-| **Có dữ liệu** | Bình thường. Danh sách dài thì phân trang ở server                                      |
+| State        | How                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| **Loading**  | The route's `loading.tsx`, or `<Suspense fallback>` with a skeleton of the same layout   |
+| **Empty**    | `EmptyState` with a clear message and the next action                                    |
+| **Error**    | The route's `error.tsx`: friendly message, a retry button, no technical details revealed |
+| **Has data** | Normal. Long lists are paginated on the server                                           |
 
-- Thêm `not-found.tsx` cho chi tiết không tồn tại (dùng `notFound()`).
-- **Không đặt `loading.tsx` ở route có gọi `notFound()`**: trang bắt đầu stream với mã 200 trước khi `notFound()` chạy. Dùng route group để chỉ bọc route an toàn.
+- Add `not-found.tsx` for details that do not exist (use `notFound()`).
+- **Do not put `loading.tsx` on a route that calls `notFound()`**: the page starts streaming with status 200 before `notFound()` runs. Use a route group to wrap only the safe routes.
 
-## 9. Hiệu năng
+## 9. Performance
 
-Chi tiết ở `docs/stack/performance-standards.md`. Tóm tắt:
+Details in `docs/stack/performance-standards.md`. Summary:
 
-- Ngân sách JavaScript cho trang công khai, có test e2e chặn tăng.
-- Thư viện nặng chỉ dùng ở một chỗ thì tải động (`dynamic(() => import(...))`).
-- Danh sách dài phân trang ở server. Không tải hết rồi lọc ở client.
-- Ảnh có `width` và `height`, lazy load ảnh dưới màn hình đầu.
-- Icon import riêng từng cái (`import { Phone } from "lucide-react"`).
+- A JavaScript budget for public pages, with an e2e test that blocks increases.
+- Load a heavy library used in only one place dynamically (`dynamic(() => import(...))`).
+- Long lists are paginated on the server. Do not load everything and then filter on the client.
+- Images have `width` and `height`; lazy load images below the first screen.
+- Import icons one by one (`import { Phone } from "lucide-react"`).
 
-## 10. Khả năng tiếp cận
+## 10. Accessibility
 
-- Thẻ HTML đúng ngữ nghĩa: `<button>` để bấm, `<a>` để chuyển trang, `<table>` cho dữ liệu dạng bảng.
-- Nút chỉ có icon phải có `aria-label`.
-- Vòng focus luôn hiển thị. Không xóa `outline` khi chưa có thay thế.
-- Độ tương phản chữ tối thiểu 4.5:1 (dùng đúng cặp token).
-- Vùng bấm tối thiểu 44×44px trên điện thoại.
-- Test e2e có kiểm tra tự động bằng axe (`@axe-core/playwright`) cho các trang chính.
+- Semantically correct HTML tags: `<button>` for pressing, `<a>` for navigating, `<table>` for tabular data.
+- Icon-only buttons must have an `aria-label`.
+- The focus ring is always visible. Do not remove `outline` without a replacement.
+- Minimum text contrast 4.5:1 (use the correct token pairs).
+- Minimum tap target 44×44px on phones.
+- E2e tests include an automated check with axe (`@axe-core/playwright`) for the main pages.
 
-## 11. Đặt tên trong frontend
+## 11. Naming in the frontend
 
-| Loại                         | Quy ước                    | Ví dụ                                 |
-| ---------------------------- | -------------------------- | ------------------------------------- |
-| File component               | `kebab-case.tsx`           | `order-form.tsx`                      |
-| Tên component                | `PascalCase`, là danh từ   | `OrderForm`, `ReviewQueue`            |
-| Hook                         | `useXxx`                   | `useCart`                             |
-| Server action                | động từ + `Action`         | `approveOrderAction`                  |
-| Hàm truy vấn                 | `get/list/count` + danh từ | `listPendingOrders`, `countOpenItems` |
-| Props sự kiện                | `onXxx`                    | `onApprove`                           |
-| Biến boolean                 | `is/has/can`               | `isPending`, `canEdit`                |
-| Route (thư mục trong `app/`) | tiếng Việt không dấu       | `don-hang/`, `san-pham/[id]/`         |
+| Kind                     | Convention                    | Example                               |
+| ------------------------ | ----------------------------- | ------------------------------------- |
+| Component file           | `kebab-case.tsx`              | `order-form.tsx`                      |
+| Component name           | `PascalCase`, a noun          | `OrderForm`, `ReviewQueue`            |
+| Hook                     | `useXxx`                      | `useCart`                             |
+| Server action            | verb + `Action`               | `approveOrderAction`                  |
+| Query function           | `get/list/count` + noun       | `listPendingOrders`, `countOpenItems` |
+| Event props              | `onXxx`                       | `onApprove`                           |
+| Boolean variable         | `is/has/can`                  | `isPending`, `canEdit`                |
+| Route (folder in `app/`) | Vietnamese without diacritics | `don-hang/`, `san-pham/[id]/`         |
 
-## 12. Chữ hiển thị (không hardcode)
+## 12. User-facing text (no hardcoding)
 
-- **Mọi chữ hiển thị** của một app nằm trong **một file**: `apps/<app>/content/vi.ts` (`TEXT`). Component dùng `TEXT.<nhóm>.<khóa>`, không viết chữ trực tiếp trong JSX, placeholder, aria-label, toast, thông báo lỗi của server action hay Zod.
-- **Code chạy ở trình duyệt** (file `"use client"` và mọi module chúng import): import đúng **nhóm** (`CART_TEXT`, `CONTACT_TEXT`…), **không** import `TEXT`. Import `TEXT` kéo cả file chữ vào JS của mọi trang. Server Component vẫn dùng `TEXT`. Client cần nhóm mới thì `export` riêng hằng số của nhóm đó trong `content/vi.ts`.
-- Chữ có số hoặc tên thay đổi thì viết thành hàm: `pendingCount: (n: number) => \`${n} đơn chờ duyệt\``.
-- Tên thương hiệu và tên miền lấy từ một hằng `BRAND` ở `packages/core`, dùng chung mọi app.
-- Nhãn nghiệp vụ dùng chung giữa các app nằm ở `packages/core`.
-- Không cần: comment, log, thông báo lỗi cho lập trình viên (script CLI, cấu hình).
-- ESLint chặn chữ viết thẳng trong JSX (`no-restricted-syntax`).
+- **All user-facing text** of an app lives in **one file**: `apps/<app>/content/vi.ts` (`TEXT`). Components use `TEXT.<group>.<key>`; do not write text directly in JSX, placeholders, aria-labels, toasts, or error messages of server actions or Zod.
+- **Code that runs in the browser** (`"use client"` files and every module they import): import the exact **group** (`CART_TEXT`, `CONTACT_TEXT`…), do **not** import `TEXT`. Importing `TEXT` pulls the whole text file into the JS of every page. Server Components still use `TEXT`. When the client needs a new group, `export` that group's constant separately in `content/vi.ts`.
+- Text with changing numbers or names is written as a function: `pendingCount: (n: number) => \`${n} đơn chờ duyệt\``.
+- The brand name and domain come from a single `BRAND` constant in `packages/core`, shared by all apps.
+- Business labels shared between apps live in `packages/core`.
+- Not needed for: comments, logs, error messages for developers (CLI scripts, configuration).
+- ESLint blocks text written directly in JSX (`no-restricted-syntax`).
 
-## 13. Giao diện website công khai
+## 13. Public website UI
 
-Khi làm giao diện trang công khai:
+When building the UI of public pages:
 
-1. **Soát** trang hiện tại bằng ảnh chụp 390px và 1440px, liệt kê lỗi.
-2. **Ảnh thật trước, code sau.** Không dựng "ảnh giả" bằng khối màu. Ảnh có nguồn và giấy phép rõ.
-3. **Phác thảo nhiều hướng** bằng trang thật với dữ liệu thật, chụp ảnh để chủ dự án chọn. Không làm cả site theo một hướng chưa được duyệt.
-4. **Làm bộ khung trước** (header, chân trang, thẻ, nút, khối), rồi mới ghép trang.
-5. **Tự soát** bằng ảnh chụp cả hai cỡ màn hình trước khi đưa chủ dự án xem: không tràn ngang ở 390px, tương phản đạt (axe xanh), ngân sách hiệu năng đạt.
+1. **Review** the current page with screenshots at 390px and 1440px, and list the problems.
+2. **Real images first, code later.** Do not build "fake images" from color blocks. Images have a clear source and license.
+3. **Sketch several directions** as real pages with real data, and take screenshots for the project owner to choose from. Do not build the whole site in a direction that has not been approved.
+4. **Build the frame first** (header, footer, cards, buttons, blocks), then assemble the pages.
+5. **Review it yourself** with screenshots at both screen sizes before showing the project owner: no horizontal overflow at 390px, contrast passes (axe green), performance budget met.
 
-Quy tắc chung:
+General rules:
 
-- Một bảng màu cho cả trang, chỉ dùng token. Cần màu mới thì thêm vào bộ nhận diện, được chủ dự án đồng ý rồi mới đưa vào `packages/theme`.
-- Một hệ bo góc, một hệ khoảng cách. Bóng chỉ cho lớp nổi.
-- Chuyển động ngắn (khoảng 200ms), không vòng lặp, không hiệu ứng khi cuộn, không thư viện hiệu ứng.
-- Số tiền và giờ: `tabular-nums`.
-- Không số liệu, đánh giá, lời khen bịa. Chỉ dùng số đếm thật từ DB.
+- One color palette for the whole site, tokens only. If a new color is needed, add it to the brand identity, and put it in `packages/theme` only after the project owner agrees.
+- One corner radius system, one spacing system. Shadows only for floating layers.
+- Motion is short (about 200ms), no loops, no scroll effects, no effects library.
+- Amounts of money and times: `tabular-nums`.
+- No made-up figures, reviews or praise. Use only real counts from the DB.
 
-## 14. Checklist review PR frontend
+## 14. Frontend PR review checklist
 
-- [ ] Component mới có cần là Client Component không? Đã đẩy `"use client"` xuống lá chưa?
-- [ ] State đặt đúng chỗ (mục 2)? Bộ lọc đã nằm trên URL?
-- [ ] Có fetch trong `useEffect` không? (không được)
-- [ ] File dưới khoảng 200 dòng? Có props boolean nào nên thành `variant`?
-- [ ] Chỉ dùng token màu?
-- [ ] Chữ mới nằm trong `content/vi.ts`? File client chỉ import nhóm chữ cần dùng?
-- [ ] Đủ 4 trạng thái: đang tải, trống, lỗi, có dữ liệu?
-- [ ] Form có Zod ở server, lỗi từng ô, nút có trạng thái đang gửi?
-- [ ] Thao tác nguy hiểm có hộp xác nhận?
-- [ ] Dùng được ở 360px? Bấm được bằng bàn phím?
+- [ ] Does the new component need to be a Client Component? Has `"use client"` been pushed down to the leaf?
+- [ ] Is state in the right place (section 2)? Are filters in the URL?
+- [ ] Is there any fetch in `useEffect`? (not allowed)
+- [ ] Is the file under about 200 lines? Are there boolean props that should become a `variant`?
+- [ ] Are only color tokens used?
+- [ ] Is new text in `content/vi.ts`? Do client files import only the text groups they need?
+- [ ] Are all 4 states there: loading, empty, error, has data?
+- [ ] Does the form have Zod on the server, per-field errors, a button with a submitting state?
+- [ ] Do dangerous operations have a confirmation dialog?
+- [ ] Does it work at 360px? Can it be operated with the keyboard?

@@ -1,4 +1,5 @@
-//! Middleware riêng của ứng dụng (phần tower-http không có sẵn): span log cho mỗi request và chuẩn hóa phản hồi lỗi.
+//! The application's own middleware (what tower-http does not provide): a log span per request and uniform error
+//! responses.
 
 use axum::{
     body::Body,
@@ -9,8 +10,9 @@ use tracing::Span;
 
 pub(crate) const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 
-/// Span bọc mọi dòng log của một request. Chỉ ghi đường dẫn, không ghi query string hay header: query có thể chứa
-/// dữ liệu cá nhân, header có `Authorization` (docs/stack/security.md mục 5). Mức INFO để `RUST_LOG=…=info` vẫn thấy.
+/// Span around every log line of a request. Records only the path, not the query string or headers: the query may
+/// contain personal data, the headers include `Authorization` (docs/stack/security.md section 5). INFO level so it is
+/// still visible with `RUST_LOG=…=info`.
 pub(crate) fn request_span(request: &Request<Body>) -> Span {
     let request_id = request
         .headers()
@@ -25,9 +27,9 @@ pub(crate) fn request_span(request: &Request<Body>) -> Span {
     )
 }
 
-/// Lỗi do tầng ngoài handler sinh ra (route không có, sai method, timeout 408, body quá lớn, JSON sai dạng) mặc
-/// định là chữ thuần hoặc body rỗng. Đổi sang `{"error": "..."}` để client chỉ phải xử lý một dạng lỗi
-/// (docs/stack/api-standards.md mục 3). Phản hồi đã là JSON (từ `AppError`) giữ nguyên.
+/// Errors produced outside handlers (missing route, wrong method, 408 timeout, body too large, malformed JSON) are
+/// plain text or an empty body by default. Converts them to `{"error": "..."}` so clients handle only one error shape
+/// (docs/stack/api-standards.md section 3). Responses that are already JSON (from `AppError`) are left as is.
 pub(crate) async fn json_errors(response: Response<Body>) -> Response<Body> {
     let status = response.status();
     if !(status.is_client_error() || status.is_server_error()) || is_json(&response) {
@@ -36,7 +38,7 @@ pub(crate) async fn json_errors(response: Response<Body>) -> Response<Body> {
     let message = status
         .canonical_reason()
         .map_or_else(|| "error".to_owned(), str::to_lowercase);
-    // Giữ header gốc (ví dụ `Allow` của 405, `x-request-id`), chỉ thay body.
+    // Keep the original headers (for example `Allow` on a 405, `x-request-id`), replace only the body.
     let (mut parts, _) = response.into_parts();
     parts.headers.insert(
         header::CONTENT_TYPE,
@@ -56,7 +58,7 @@ fn is_json(response: &Response<Body>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)] // Test: hỏng thì panic chính là báo đỏ.
+    #![allow(clippy::unwrap_used, clippy::expect_used)] // Tests: a panic is the failure report.
 
     use super::*;
     use axum::http::StatusCode;
@@ -106,10 +108,10 @@ mod tests {
         let response = Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(r#"{"error":"thiếu tên"}"#))
+            .body(Body::from(r#"{"error":"no name"}"#))
             .unwrap();
         let response = json_errors(response).await;
-        assert_eq!(body_json(response).await, json!({ "error": "thiếu tên" }));
+        assert_eq!(body_json(response).await, json!({ "error": "no name" }));
     }
 
     #[tokio::test]

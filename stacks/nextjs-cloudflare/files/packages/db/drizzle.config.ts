@@ -8,9 +8,11 @@ export default defineConfig({
   schema: "./src/schema.ts",
   out: "./drizzle",
   dbCredentials: { url: process.env.DATABASE_URL ?? "" },
-  // Phải giống createDb (src/index.ts): khác nhau thì migration tạo cột createdAt mà truy vấn lại tìm created_at.
+  // Must match createDb (src/index.ts): if they differ, the migration creates column createdAt while queries look for
+  // created_at.
   casing: "snake_case",
-  // Hỏi lại trước thao tác có thể mất dữ liệu; migration sinh ra phải đọc lại trước khi chạy (docs/stack/database-standards.md).
+  // Ask before operations that may lose data; generated migrations must be reviewed before running
+  // (docs/stack/database-standards.md).
   strict: true,
   verbose: true,
 });

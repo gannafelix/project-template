@@ -5,14 +5,14 @@ paths:
   - "**/*.xaml"
 ---
 
-# Khi viết C#
+# When writing C#
 
-Chi tiết: `docs/stack/csharp-standards.md`.
+Details: `docs/stack/csharp-standards.md`.
 
-- Nullable bật, warning là lỗi. Không `!` (null-forgiving) để cho qua: kiểm null hoặc đổi kiểu. Không `#pragma warning disable`, `[SuppressMessage]`, thêm vào `<NoWarn>`; buộc phải dùng thì ghi lý do ngay cạnh.
-- `Core` không tham chiếu ASP.NET Core, EF Core, WPF; không gọi `DateTime.Now`/`UtcNow` (nhận `DateTimeOffset now` hoặc `TimeProvider`). Thời gian là `DateTimeOffset` UTC.
-- Kiểu chỉ dùng trong một tính năng để `internal`; chỉ phần tính năng khác được dùng mới `public`. Lớp không kế thừa thì `sealed`.
-- Kiểu mạnh: id và giá trị nghiệp vụ là `readonly record struct` (`OrderId`, `Money`), trạng thái là `enum`. Tiền là `long` xu hoặc `decimal`, không `double`.
-- Hàm async nhận và truyền `CancellationToken`. Không `.Result`, `.Wait()`, `async void` (trừ event handler WPF).
-- Lỗi nghiệp vụ dự đoán được trả về kết quả có kiểu, không ném exception để điều khiển luồng.
-- Test xUnit v3: tên phương thức đọc như câu (`Split_needs_at_least_one_part`). Test kiểm một quy tắc BR đặt mã vào `DisplayName`: `[Fact(DisplayName = "BR-012: ...")]`.
+- Nullable is on, warnings are errors. No `!` (null-forgiving) to get past them: check for null or change the type. No `#pragma warning disable`, `[SuppressMessage]`, or additions to `<NoWarn>`; if one is unavoidable, write the reason right next to it.
+- `Core` does not reference ASP.NET Core, EF Core or WPF; it does not call `DateTime.Now`/`UtcNow` (take `DateTimeOffset now` or `TimeProvider`). Time is `DateTimeOffset` in UTC.
+- Types used only inside one feature are `internal`; only the part other features may use is `public`. Classes that are not inherited are `sealed`.
+- Strong types: ids and business values are `readonly record struct` (`OrderId`, `Money`), states are `enum`. Money is `long` cents or `decimal`, not `double`.
+- Async functions take and pass on a `CancellationToken`. No `.Result`, `.Wait()`, `async void` (except WPF event handlers).
+- Expected business errors return a typed result; do not throw exceptions for control flow.
+- xUnit v3 tests: method names read like sentences (`Split_needs_at_least_one_part`). A test that checks a BR rule puts the code in `DisplayName`: `[Fact(DisplayName = "BR-012: ...")]`.

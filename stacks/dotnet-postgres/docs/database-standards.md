@@ -1,36 +1,36 @@
-# Quy chuẩn database (stack dotnet-postgres)
+# Database standards (stack dotnet-postgres)
 
-## 1. Schema và migration
+## 1. Schema and migrations
 
-- Một `AppDbContext` cho cả server. Mỗi tính năng có lớp `IEntityTypeConfiguration<T>` trong `Server/Features/<TinhNang>/`; `ApplyConfigurationsFromAssembly` tự nạp.
-- Thêm migration: `dotnet ef migrations add <TenMoTa> --project src/Server`. Đọc file sinh ra trước khi commit (EF có thể sinh lệnh xóa cột khi đổi tên).
-- Không sửa hay xóa migration đã vào `staging`: tạo migration mới. Đổi tên cột, đổi kiểu theo kiểu expand → contract: thêm cột mới, chép dữ liệu, bản sau mới bỏ cột cũ.
-- Tên bảng, cột: `snake_case` trong PostgreSQL (`UseSnakeCaseNamingConvention()` của `EFCore.NamingConventions` nếu cần truy vấn SQL tay nhiều); khóa chính `id`.
+- One `AppDbContext` for the whole server. Each feature has an `IEntityTypeConfiguration<T>` class in `Server/Features/<Feature>/`; `ApplyConfigurationsFromAssembly` loads it automatically.
+- Add a migration: `dotnet ef migrations add <DescriptiveName> --project src/Server`. Read the generated file before committing (EF may generate a drop column command for a rename).
+- Do not edit or delete a migration already in `staging`: create a new one. Rename columns and change types with expand → contract: add the new column, copy the data, and drop the old column only in a later release.
+- Table and column names: `snake_case` in PostgreSQL (`UseSnakeCaseNamingConvention()` from `EFCore.NamingConventions` if you write many SQL queries by hand); the primary key is `id`.
 
-## 2. Kiểu dữ liệu
+## 2. Data types
 
-| Dữ liệu           | Kiểu C#                   | Kiểu PostgreSQL                                               |
-| ----------------- | ------------------------- | ------------------------------------------------------------- |
-| Thời điểm         | `DateTimeOffset` UTC      | `timestamp with time zone`                                    |
-| Ngày              | `DateOnly`                | `date`                                                        |
-| Tiền              | `long` (xu)               | `bigint`                                                      |
-| Trạng thái        | `enum`                    | `text` (`HasConversion<string>()`), đọc được khi truy vấn tay |
-| Chuỗi có giới hạn | `string` + `HasMaxLength` | `varchar(n)`                                                  |
+| Data                | C# type                   | PostgreSQL type                                                |
+| ------------------- | ------------------------- | -------------------------------------------------------------- |
+| Point in time       | `DateTimeOffset` UTC      | `timestamp with time zone`                                     |
+| Date                | `DateOnly`                | `date`                                                         |
+| Money               | `long` (cents)            | `bigint`                                                       |
+| State               | `enum`                    | `text` (`HasConversion<string>()`), readable in manual queries |
+| String with a limit | `string` + `HasMaxLength` | `varchar(n)`                                                   |
 
-## 3. Truy vấn
+## 3. Queries
 
-- LINQ của EF Core hoặc `FromSql($"... {thamSo}")` (tự thành tham số). Không `FromSqlRaw` với chuỗi ghép.
-- Đọc không sửa: `AsNoTracking()`. Chỉ lấy cột cần (`Select` sang record). Danh sách luôn có `Take`.
-- Tránh N+1: `Include` hoặc một truy vấn `Select` lồng; kiểm số truy vấn trong integration test khi thêm danh sách lớn.
-- Index cho cột lọc và sắp xếp thường dùng (`HasIndex`), khai báo trong cấu hình EF để vào migration.
+- EF Core LINQ or `FromSql($"... {parameter}")` (becomes a parameter automatically). No `FromSqlRaw` with concatenated strings.
+- Reading without changing: `AsNoTracking()`. Fetch only the columns needed (`Select` into a record). Lists always have a `Take`.
+- Avoid N+1: `Include` or one nested `Select` query; check the number of queries in an integration test when adding a large list.
+- Indexes for columns often used to filter and sort (`HasIndex`), declared in the EF configuration so they go into the migration.
 
-## 4. Ghi và đồng thời
+## 4. Writes and concurrency
 
-- Một thao tác nghiệp vụ = một `SaveChangesAsync` (EF bọc transaction). Nhiều bước cần transaction thì `BeginTransactionAsync`, ngắn, không gọi mạng bên trong.
-- Hai người sửa cùng bản ghi: dùng concurrency token (`xmin` của PostgreSQL: `UseXminAsConcurrencyToken()`), bắt `DbUpdateConcurrencyException` và trả 409.
-- Chuyển trạng thái bằng `ExecuteUpdateAsync` có điều kiện trạng thái cũ, rồi kiểm số dòng bị ảnh hưởng.
+- One business operation = one `SaveChangesAsync` (EF wraps it in a transaction). When several steps need a transaction, use `BeginTransactionAsync`, keep it short, no network calls inside.
+- Two people editing the same record: use a concurrency token (PostgreSQL's `xmin`: `UseXminAsConcurrencyToken()`), catch `DbUpdateConcurrencyException` and return 409.
+- Change state with `ExecuteUpdateAsync` conditional on the old state, then check the number of affected rows.
 
-## 5. Sao lưu và khôi phục
+## 5. Backup and restore
 
-- `pg_dump` theo lịch, chép ra ngoài máy chủ (`deployment.md` mục 5). Không chép thẳng thư mục dữ liệu khi PostgreSQL đang chạy.
-- Thử khôi phục định kỳ vào một database tạm rồi chạy server trỏ vào đó.
+- `pg_dump` on a schedule, copied off the server (`deployment.md` section 5). Do not copy the data directory directly while PostgreSQL is running.
+- Test the restore periodically into a temporary database, then run the server against it.
