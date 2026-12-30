@@ -68,7 +68,7 @@ Loại: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`. Phạm vi: tên modu
   2. Theo loại file:
      - **Migration và snapshot của ORM:** không sửa tay chỗ xung đột. Lấy bản của `staging`, bỏ migration của nhánh, tạo lại migration từ model đã gộp (migration đã vào `staging` thì không bao giờ sửa).
      - **Lockfile:** lấy bản của `staging`, chạy `commands.install` để sinh lại.
-     - **Bảng và danh sách dòng nối thêm** (`docs/10`, `docs/14`, `docs/09`, danh sách hằng hay enum): giữ dòng của cả hai bên. Hai bên cùng lấy một mã (YC, NV, W, số migration) thì đổi mã của nhánh sang số kế tiếp, và sửa mọi chỗ nhắc tới mã đó.
+     - **Bảng và danh sách dòng nối thêm** (`docs/10`, `docs/14`, danh sách hằng hay enum): giữ dòng của cả hai bên. Hai bên cùng lấy một mã (YC, NV, mã lỗi trong `docs/loi/`, số migration) thì đổi mã của nhánh sang số kế tiếp, và sửa mọi chỗ nhắc tới mã đó.
      - **Code:** gộp cả hai thay đổi, rồi đọc lại cả hàm cho nhất quán, không chỉ đoạn có dấu xung đột.
   3. `git add` từng file, `git commit --no-edit`, chạy lại `ship` (nó chạy `commands.check` trước khi đẩy). Đỏ thì sửa gốc lỗi như mọi lần.
   4. **Dừng và hỏi chủ dự án** chỉ khi hai bên đổi cùng một quy tắc nghiệp vụ, quyền, hay dữ liệu theo hai cách khác nhau: chọn bên nào là đổi nghiệp vụ. Hỏi bằng các phương án cụ thể; trong lúc chờ thì `git merge --abort` để nhánh không ở trạng thái gộp dở.

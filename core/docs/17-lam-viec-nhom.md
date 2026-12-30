@@ -79,7 +79,7 @@ Trùng chỗ:
   | Lockfile, file khai phụ thuộc             | Ai thêm gói cũng đổi       | Không sửa tay; xung đột thì sinh lại (docs/11 mục 5)      |
   | `.env.example`, cấu hình chung, CI        | Ảnh hưởng máy mọi người    | PR riêng, báo nhóm khi gộp (người khác phải sửa `.env`)   |
   | Danh sách đăng ký (route, enum, DI, menu) | Ai thêm tính năng cũng nối | Thêm vào cuối hoặc theo thứ tự chữ cái, không sắp xếp lại |
-  | `docs/14`, `docs/09`                      | Bảng nối thêm              | Nối dòng, không sửa dòng của người khác khi không cần     |
+  | `docs/14`                                 | Bảng nối thêm              | Nối dòng, không sửa dòng của người khác khi không cần     |
 
 - **Ranh giới tính năng** (`check-boundaries`): mỗi tính năng một thư mục, chỉ dùng nhau qua phần công khai. Người làm
   tính năng khác nhau ít khi đụng cùng file.

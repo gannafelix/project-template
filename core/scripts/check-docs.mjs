@@ -5,9 +5,11 @@
 // Chỉ quét file code (bỏ docs/ và *.md: tài liệu có mã ví dụ). Test nhận diện theo stack.json → tests.
 // Bản đồ tính năng (docs/15 mục 2): mỗi thư mục `features/<x>/` có README.md và có một dòng trong bảng tính năng của
 // docs/thiet-ke/README.md, để agent đọc bản đồ là biết sửa ở đâu thay vì lục cả repo.
+// Sổ lỗi (docs/09): mỗi lỗi một file đúng dạng, không trùng mã, để scripts/so-loi.mjs tra ra.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { featureOf, listProjectFiles, readStack, ROOT } from "./lib/stack.mjs";
+import { bookErrors } from "./so-loi.mjs";
 
 const RULES_FILE = "docs/14-quy-tac-nghiep-vu.md";
 const REQUESTS_FILE = "docs/10-nhat-ky-yeu-cau.md";
@@ -73,7 +75,7 @@ function main() {
   const isKnown = (id) => known.has(id) || (Boolean(stack?.lamNhom) && id.startsWith("YC-"));
   const tests = stack?.tests;
   const files = listProjectFiles();
-  const errors = featureMapErrors(files);
+  const errors = [...featureMapErrors(files), ...bookErrors()];
   const testedRules = new Set();
 
   for (const file of files.filter((item) => !SKIPPED(item))) {

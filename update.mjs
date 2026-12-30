@@ -8,12 +8,14 @@
 //   - dự án chưa sửa file đó        → nhận bản mới
 //   - dự án đã sửa, template cũng đổi → gộp; đụng cùng chỗ thì để dấu xung đột <<<<<<< và báo ra
 //   - template thêm file mới          → chép vào
+// Dự án còn sổ lỗi dạng bảng (trước khi mỗi lỗi là một file) thì tách bảng thành file trước khi gộp: splitBooks.
 // Không đụng: file của dự án có từ trước (ownFiles), README.md. Dự án phải sạch (đã commit) để xem diff sau khi chạy.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { BOOKS, entryFileName, splitTables } from "./core/scripts/so-loi.mjs";
 import { appendMissingLines, InitError, TEMPLATE_META_FILE, walk } from "./init.mjs";
 
 const TEMPLATE_ROOT = import.meta.dirname;
@@ -118,6 +120,56 @@ function mergeFile({ relative, project, baseOut, newOut }) {
   return result.status === 0 ? "merged" : "conflict";
 }
 
+/** Tách một sổ lỗi dạng bảng ở `root` thành file; `nameOf` chọn tên file. Trả về tên file các lỗi, hoặc null nếu sổ không ở dạng bảng. */
+function splitBook({ root, book, nameOf }) {
+  const pageFile = path.join(root, book.page);
+  const dir = path.join(root, book.dir);
+  // Đã có thư mục là đã chuyển rồi: dòng bảng còn sót (nếu có) do check-docs báo, không đụng tới.
+  if (!existsSync(pageFile) || existsSync(dir)) return null;
+  const { entries, rest } = splitTables(readFileSync(pageFile, "utf8"));
+  if (!entries.length) return null;
+  mkdirSync(dir, { recursive: true });
+  const names = new Set();
+  for (const entry of entries) {
+    let name = nameOf(entry);
+    // Dự án lỡ đánh trùng mã: mỗi lỗi vẫn một file, check-docs sẽ báo trùng để đánh lại số.
+    if (names.has(name)) name = entryFileName(entry);
+    for (let copy = 2; names.has(name); copy++) name = entryFileName(entry).replace(/\.md$/, `-${copy}.md`);
+    names.add(name);
+    writeFileSync(path.join(dir, name), entry.content);
+  }
+  writeFileSync(pageFile, rest);
+  return names;
+}
+
+/**
+ * Tách bảng ở cả bản gốc lẫn dự án, cùng tên file với bản mới, để từng lỗi được gộp ba bên như file thường: lỗi dự án
+ * tự thêm hay đã sửa giữ nguyên.
+ */
+function splitBooks({ project, baseOut, newOut, ownFiles }) {
+  for (const book of BOOKS) {
+    const newDir = path.join(newOut, book.dir);
+    if (ownFiles.has(book.page) || !existsSync(newDir)) continue;
+    const newNames = new Map(readdirSync(newDir).map((name) => [name.split("-")[0], name]));
+    const base = splitBook({ root: baseOut, book, nameOf: (entry) => newNames.get(entry.id) ?? entryFileName(entry) });
+    if (!base) continue;
+    const baseNames = new Map([...base].map((name) => [name.split("-")[0], name]));
+    // Mã chỉ dự án có thì đặt tên theo triệu chứng: bản mới có thể đã dùng mã đó cho một lỗi khác.
+    const mine = splitBook({ root: project, book, nameOf: (entry) => baseNames.get(entry.id) ?? entryFileName(entry) });
+    if (!mine) continue;
+    const own = [...mine].filter((name) => !base.has(name));
+    console.log(
+      `Tách ${book.page} thành ${mine.size} file trong ${book.dir}/ (dự án tự thêm: ${own.join(", ") || "không có"})`,
+    );
+  }
+}
+
+/** Lỗi trong sổ mà dự án đã xóa (bản gốc có, dự án không): không thêm lại ở mỗi lần cập nhật. */
+const isDeletedEntry = ({ relative, project, baseOut }) =>
+  BOOKS.some(({ dir }) => relative.startsWith(`${dir}/`)) &&
+  existsSync(path.join(baseOut, relative)) &&
+  !existsSync(path.join(project, relative));
+
 function update({ target, from }) {
   const project = path.resolve(target);
   if (git(["status", "--porcelain"], project))
@@ -138,10 +190,12 @@ function update({ target, from }) {
     render({ templateDir: TEMPLATE_ROOT, meta, output: newOut, project });
 
     const ownFiles = new Set(meta.ownFiles ?? []);
+    splitBooks({ project, baseOut, newOut, ownFiles });
     const files = new Set([...walk(baseOut), ...walk(newOut)].map(toPosix));
     const report = { added: [], updated: [], merged: [], conflict: [], removed: [] };
     for (const relative of [...files].sort()) {
       if (NEVER_MERGED.has(relative) || ownFiles.has(relative) || relative === ".empty") continue;
+      if (isDeletedEntry({ relative, project, baseOut })) continue;
       const kind = mergeFile({ relative, project, baseOut, newOut });
       if (kind !== "same") report[kind].push(relative);
     }

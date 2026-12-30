@@ -7,7 +7,7 @@ Quy tắc cho mọi agent (và người) làm việc trong repo này. File này 
 | Khi                                               | Đọc                                                             |
 | ------------------------------------------------- | --------------------------------------------------------------- |
 | Viết hay sửa code                                 | `docs/06-quy-chuan-code.md`                                     |
-| Gặp lỗi (trước khi sửa)                           | `docs/09-loi-thuong-gap.md`, `docs/stack/loi-thuong-gap.md`     |
+| Gặp lỗi (trước khi sửa)                           | `node scripts/so-loi.mjs <thông báo lỗi>` (sổ lỗi, `docs/09`)   |
 | Viết test                                         | `docs/12-quy-chuan-kiem-thu.md`, `docs/stack/kiem-thu.md`       |
 | Đụng tới quyền, input, dữ liệu cá nhân, secret    | `docs/13-quy-chuan-bao-mat.md`                                  |
 | Đổi nghiệp vụ (mã NV)                             | `docs/14-quy-tac-nghiep-vu.md`                                  |
@@ -49,7 +49,7 @@ Lệnh thật nằm trong `stack.json` (`commands.install`, `dev`, `check`, `e2e
 1. `commands.check` xanh, đã chạy thử luồng bị ảnh hưởng; sửa giao diện thì `commands.e2e` xanh.
 2. Logic mới có test (ca biên, nhánh lỗi); bug có test regression; thao tác có kiểm quyền có ca bảo mật.
 3. Đã đi checklist bảo mật (`docs/13` mục 12).
-4. Docs theo kịp: nghiệp vụ → `docs/14`, sơ đồ → `docs/thiet-ke/` hoặc `README.md` của tính năng, quyết định khó đảo ngược → ADR; `node scripts/check-docs.mjs` xanh. Lỗi mới mất trên 10 phút → thêm vào `docs/09`.
+4. Docs theo kịp: nghiệp vụ → `docs/14`, sơ đồ → `docs/thiet-ke/` hoặc `README.md` của tính năng, quyết định khó đảo ngược → ADR; `node scripts/check-docs.mjs` xanh. Lỗi mới mất trên 10 phút → thêm một file vào `docs/loi/` (`docs/09`).
 5. Cập nhật trạng thái trong `docs/10` (làm nhóm: PR có `Closes #<issue>`, `ship` tự thêm).
 6. Tự hoàn tất, không chờ bảo: commit → `node scripts/git-flow.mjs ship` → theo dõi CI → báo cáo (`docs/11` mục 5).
 
