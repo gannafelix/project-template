@@ -5,8 +5,10 @@
 // Scans code files only (skips docs/ and *.md: docs contain example codes). Tests are recognized via stack.json → tests.
 // Feature map (docs/15 section 2): every `features/<x>/` folder has a README.md and a row in the feature table of
 // docs/design/README.md, so an agent reading the map knows where to edit instead of searching the whole repo.
+// Known issues (docs/09): one well-formed file per issue, so scripts/known-issues.mjs can find it.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { bookErrors } from "./known-issues.mjs";
 import { featureOf, listProjectFiles, readStack, ROOT } from "./lib/stack.mjs";
 
 const RULES_FILE = "docs/14-business-rules.md";
@@ -73,7 +75,7 @@ function main() {
   const isKnown = (id) => known.has(id) || (Boolean(stack?.team) && id.startsWith("REQ-"));
   const tests = stack?.tests;
   const files = listProjectFiles();
-  const errors = featureMapErrors(files);
+  const errors = [...featureMapErrors(files), ...bookErrors()];
   const testedRules = new Set();
 
   for (const file of files.filter((item) => !SKIPPED(item))) {

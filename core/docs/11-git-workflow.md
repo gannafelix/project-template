@@ -68,7 +68,7 @@ Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`. Scope: the module or 
   2. By file type:
      - **Migrations and ORM snapshots:** do not hand-edit the conflict. Take `staging`'s version, drop the branch's migration, regenerate the migration from the merged model (a migration already in `staging` is never edited).
      - **Lockfiles:** take `staging`'s version, run `commands.install` to regenerate.
-     - **Append-only tables and lists** (`docs/10`, `docs/14`, `docs/09`, lists of constants or enums): keep the rows from both sides. If both sides took the same code (REQ, BR, W, migration number), renumber the branch's code to the next number and update every place that mentions it.
+     - **Append-only tables and lists** (`docs/10`, `docs/14`, lists of constants or enums): keep the rows from both sides. If both sides took the same code (REQ, BR, a `docs/known-issues/` code, migration number), renumber the branch's code to the next number and update every place that mentions it.
      - **Code:** merge both changes, then reread the whole function for consistency, not just the conflicted part.
   3. `git add` each file, `git commit --no-edit`, run `ship` again (it runs `commands.check` before pushing). If red, fix the root cause as usual.
   4. **Stop and ask the project owner** only when both sides change the same business rule, permission or data in different ways: choosing a side is a business change. Ask with concrete options; while waiting, `git merge --abort` so the branch is not left mid-merge.

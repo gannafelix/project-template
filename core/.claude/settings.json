@@ -22,6 +22,7 @@
       "Bash(git branch*)",
       "Bash(node scripts/check-tests.mjs*)",
       "Bash(node scripts/check-docs.mjs*)",
+      "Bash(node scripts/known-issues.mjs*)",
       "Bash(node scripts/check-test-weakening.mjs*)",
       "Bash(node scripts/check-boundaries.mjs*)",
       "Bash(node scripts/check-pr-size.mjs*)"

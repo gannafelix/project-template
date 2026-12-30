@@ -7,7 +7,7 @@ Rules for every agent (and person) working in this repo. This file only records 
 | When                                                | Read                                                           |
 | --------------------------------------------------- | -------------------------------------------------------------- |
 | Writing or changing code                            | `docs/06-coding-standards.md`                                  |
-| Hitting an error (before fixing)                    | `docs/09-known-issues.md`, `docs/stack/known-issues.md`        |
+| Hitting an error (before fixing)                    | `node scripts/known-issues.mjs <error message>` (`docs/09`)    |
 | Writing tests                                       | `docs/12-testing-standards.md`, `docs/stack/testing.md`        |
 | Touching permissions, input, personal data, secrets | `docs/13-security-standards.md`                                |
 | Changing business logic (BR codes)                  | `docs/14-business-rules.md`                                    |
@@ -49,7 +49,7 @@ The real commands live in `stack.json` (`commands.install`, `dev`, `check`, `e2e
 1. `commands.check` is green and the affected flow has been run; for UI changes `commands.e2e` is green.
 2. New logic has tests (edge cases, error branches); bugs have a regression test; operations with permission checks have a security case.
 3. The security checklist has been followed (`docs/13` section 12).
-4. Docs are up to date: business logic → `docs/14`, diagrams → `docs/design/` or the feature's `README.md`, hard-to-reverse decisions → ADR; `node scripts/check-docs.mjs` is green. A new error that cost over 10 minutes → add it to `docs/09`.
+4. Docs are up to date: business logic → `docs/14`, diagrams → `docs/design/` or the feature's `README.md`, hard-to-reverse decisions → ADR; `node scripts/check-docs.mjs` is green. A new error that cost over 10 minutes → add a file to `docs/known-issues/` (`docs/09`).
 5. Update the status in `docs/10` (team mode: the PR has `Closes #<issue>`, `ship` adds it).
 6. Finish on your own, without being told: commit → `node scripts/git-flow.mjs ship` → watch CI → report (`docs/11` section 5).
 

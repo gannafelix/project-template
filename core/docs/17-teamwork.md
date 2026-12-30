@@ -88,7 +88,7 @@ When you overlap:
   | Lockfile, dependency manifest                 | Every package addition changes it | Do not hand-edit; on conflict regenerate it (docs/11 section 5)       |
   | `.env.example`, shared config, CI             | Affects everyone's machine        | Separate PR, tell the team on merge (others must update `.env`)       |
   | Registration lists (routes, enums, DI, menus) | Every new feature appends         | Append at the end or alphabetically; do not re-sort                   |
-  | `docs/14`, `docs/09`                          | Append-only tables                | Append rows; do not edit others' rows unless needed                   |
+  | `docs/14`                                     | Append-only tables                | Append rows; do not edit others' rows unless needed                   |
 
 - **Feature boundaries** (`check-boundaries`): each feature in its own folder, used by others only through its public
   API. People working on different features rarely touch the same file.
