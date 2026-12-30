@@ -1,9 +1,9 @@
-// Test core/scripts/check-docs-updated.mjs và phần đọc docs/16 (core/scripts/lib/so-thich.mjs).
+// Test core/scripts/check-docs-updated.mjs và phần đọc docs/16 (core/scripts/lib/preferences.mjs).
 // Chạy: node --test tools/*.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analyze, REQUEST_LOG, SKIP_MARKER } from "../core/scripts/check-docs-updated.mjs";
-import { ownerRules } from "../core/scripts/lib/so-thich.mjs";
+import { ownerRules } from "../core/scripts/lib/preferences.mjs";
 
 const noReadme = () => false;
 const ORDERS = "apps/web/features/orders";
@@ -12,7 +12,7 @@ test("đổi code mà docs/10 không đổi: chặn", () => {
   const { errors } = analyze({ files: ["src/a.ts"], hasReadme: noReadme });
 
   assert.equal(errors.length, 1);
-  assert.match(errors[0], /docs\/10-nhat-ky-yeu-cau\.md không đổi/);
+  assert.match(errors[0], /docs\/10-requirements-log\.md did not/);
 });
 
 test("đổi code kèm docs/10: qua", () => {
@@ -20,7 +20,7 @@ test("đổi code kèm docs/10: qua", () => {
 });
 
 test("chỉ đổi tài liệu hay file khóa: không cần docs/10", () => {
-  const files = ["README.md", "docs/06-quy-chuan-code.md", "pnpm-lock.yaml", ".github/dependabot.yml"];
+  const files = ["README.md", "docs/06-coding-standards.md", "pnpm-lock.yaml", ".github/dependabot.yml"];
 
   assert.deepEqual(analyze({ files, hasReadme: noReadme }).errors, []);
 });
@@ -29,7 +29,7 @@ test("nhánh Dependabot, làm nhóm, hay mô tả PR có dấu cho qua: không c
   const files = ["src/a.ts"];
 
   assert.deepEqual(analyze({ files, headRef: "dependabot/npm_and_yarn/x", hasReadme: noReadme }).errors, []);
-  assert.deepEqual(analyze({ files, lamNhom: true, hasReadme: noReadme }).errors, []);
+  assert.deepEqual(analyze({ files, team: true, hasReadme: noReadme }).errors, []);
   assert.deepEqual(analyze({ files, body: `${SKIP_MARKER}: đổi tên biến`, hasReadme: noReadme }).errors, []);
 });
 
@@ -56,7 +56,13 @@ test("README cùng đổi, hay tính năng chưa có README: không cảnh báo"
   assert.deepEqual(noFile.warnings, []);
 });
 
-test("docs/16: lấy dòng quy tắc theo nhóm, bỏ mục Cách dùng và dòng ví dụ", () => {
+test("docs/16: lấy dòng quy tắc theo nhóm, bỏ How to use và dòng ví dụ", () => {
+  const text = "# Preferences\r\n## How to use\r\n- Read this.\r\n## UI\r\n- <example: minimal>\r\n- Follow WinUI.\r\n";
+
+  assert.deepEqual(ownerRules(text), ["[UI] Follow WinUI."]);
+});
+
+test("docs/16 của dự án dựng từ bản tiếng Việt: bỏ mục Cách dùng và dòng ví dụ", () => {
   const text = [
     "# Sở thích",
     "## Cách dùng",

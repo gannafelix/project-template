@@ -1,18 +1,18 @@
-// Hook SessionStart (đầu phiên, sau /clear và sau khi nén hội thoại):
-// - Mọi lần: quy tắc của chủ dự án trong docs/16. CLAUDE.md và AGENTS.md được Claude Code tự nạp nên không in lại,
-//   nhưng docs/16 thì không, và quy tắc chỉ nằm ở đó hay bị quên (scripts/lib/so-thich.mjs).
-// - Sau khi nén: thêm *trạng thái việc đang làm* (nhánh, yêu cầu đang làm, file đang sửa, commit vừa làm), phần mà
-//   bản nén hay làm mất.
+// SessionStart hook (session start, after /clear, after the conversation is compacted):
+// - Every time: the project owner's rules in docs/16. Claude Code loads CLAUDE.md and AGENTS.md by itself, so they are
+//   not repeated, but it does not load docs/16, and rules that live only there get forgotten (scripts/lib/preferences.mjs).
+// - After compaction: also the *state of the current work* (branch, requests in progress, files being edited, recent
+//   commits), which compaction tends to lose.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { issueFromBranch, requestId } from "../git-flow.mjs";
-import { readOwnerRules } from "../lib/so-thich.mjs";
+import { readOwnerRules } from "../lib/preferences.mjs";
 import { readStack, ROOT } from "../lib/stack.mjs";
 
 const MAX_FILES = 40;
 const RECENT_COMMITS = 5;
-const REQUEST_LOG = path.join(ROOT, "docs", "10-nhat-ky-yeu-cau.md");
+const REQUEST_LOG = path.join(ROOT, "docs", "10-requirements-log.md");
 
 function git(args) {
   return (spawnSync("git", args, { cwd: ROOT, encoding: "utf8" }).stdout || "").trim();
@@ -20,25 +20,25 @@ function git(args) {
 
 function list(lines, limit, empty) {
   if (!lines.length) return empty;
-  const extra = lines.length > limit ? `\n… và ${lines.length - limit} dòng khác` : "";
+  const extra = lines.length > limit ? `\n… and ${lines.length - limit} more lines` : "";
   return lines.slice(0, limit).join("\n") + extra;
 }
 
-/** Các dòng yêu cầu đang làm trong docs/10. */
+/** Request rows in progress in docs/10. */
 function openRequests() {
   if (!existsSync(REQUEST_LOG)) return [];
   return readFileSync(REQUEST_LOG, "utf8")
     .split("\n")
-    .filter((line) => /^\|\s*YC-\d+/.test(line) && /\|\s*đang làm\s*\|\s*$/.test(line));
+    .filter((line) => /^\|\s*REQ-\d+/.test(line) && /\|\s*in progress\s*\|\s*$/.test(line));
 }
 
-/** Làm nhóm (docs/17): yêu cầu đang làm là issue gắn ở tên nhánh, không nằm trong docs/10. */
+/** Team mode (docs/17): the request in progress is the issue in the branch name, not in docs/10. */
 function currentRequests(branch) {
-  if (!readStack()?.lamNhom) return list(openRequests(), 10, "(không có dòng nào ở trạng thái đang làm)");
+  if (!readStack()?.team) return list(openRequests(), 10, "(no rows with status in progress)");
   const issue = issueFromBranch(branch);
   return issue
-    ? `Issue #${issue} (${requestId(issue)}): đọc lại bằng gh issue view ${issue}`
-    : "(nhánh không gắn issue; xem: gh issue list --assignee @me)";
+    ? `Issue #${issue} (${requestId(issue)}): reread it with gh issue view ${issue}`
+    : "(branch not linked to an issue; see: gh issue list --assignee @me)";
 }
 
 const branch = git(["branch", "--show-current"]);
@@ -47,7 +47,7 @@ const commits = git(["log", `-${RECENT_COMMITS}`, "--format=%h %s"])
   .split("\n")
   .filter(Boolean);
 
-/** Nguồn của sự kiện SessionStart (startup, clear, compact, resume), Claude Code gửi qua stdin dạng JSON. */
+/** Source of the SessionStart event (startup, clear, compact, resume), sent by Claude Code as JSON on stdin. */
 function source() {
   try {
     return JSON.parse(readFileSync(0, "utf8")).source;
@@ -59,24 +59,24 @@ function source() {
 const rules = readOwnerRules();
 const ownerRules = rules.length
   ? [
-      "Quy tắc của chủ dự án (docs/16), áp dụng cho mọi việc trong phiên này, kể cả chữ trong commit, PR và câu trả lời:",
+      "Project owner's rules (docs/16). They apply to everything in this session, including commits, PRs and replies:",
       ...rules.map((rule) => `- ${rule}`),
     ]
   : [];
 
 const state = [
-  "Hội thoại vừa được nén. Trạng thái hiện tại (đọc lại file trước khi sửa, không dựa vào trí nhớ):",
+  "The conversation was just compacted. Current state (reread files before editing, do not rely on memory):",
   "",
-  `Nhánh: ${branch || "(HEAD rời)"}`,
+  `Branch: ${branch || "(detached HEAD)"}`,
   "",
-  "Yêu cầu đang làm:",
+  "Requests in progress:",
   currentRequests(branch),
   "",
-  "File đang thay đổi (git status):",
-  list(changed, MAX_FILES, "(không có thay đổi chưa commit)"),
+  "Changed files (git status):",
+  list(changed, MAX_FILES, "(no uncommitted changes)"),
   "",
-  "Commit gần nhất:",
-  list(commits, RECENT_COMMITS, "(chưa có commit)"),
+  "Recent commits:",
+  list(commits, RECENT_COMMITS, "(no commits yet)"),
 ];
 
 const context = [...(source() === "compact" ? [...state, ""] : []), ...ownerRules].join("\n");

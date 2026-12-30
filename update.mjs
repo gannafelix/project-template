@@ -8,19 +8,42 @@
 //   - dự án chưa sửa file đó        → nhận bản mới
 //   - dự án đã sửa, template cũng đổi → gộp; đụng cùng chỗ thì để dấu xung đột <<<<<<< và báo ra
 //   - template thêm file mới          → chép vào
+// Dự án còn sổ lỗi dạng bảng (trước khi mỗi lỗi là một file) thì tách bảng thành file trước khi gộp: splitBooks.
 // Không đụng: file của dự án có từ trước (ownFiles), README.md. Dự án phải sạch (đã commit) để xem diff sau khi chạy.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { BOOKS, splitTables } from "./core/scripts/known-issues.mjs";
 import { appendMissingLines, InitError, TEMPLATE_META_FILE, walk } from "./init.mjs";
+import { renamePath, renameProjectText, renameStatuses, renameTemplateText } from "./renames.mjs";
 
 const TEMPLATE_ROOT = import.meta.dirname;
 /** Không bao giờ gộp: README là của dự án; .template.json ghi lại sau cùng. */
 const NEVER_MERGED = new Set(["README.md", TEMPLATE_META_FILE]);
 /** Gộp bằng cách thêm dòng còn thiếu: dự án có sẵn thường có dòng riêng xen kẽ, gộp ba bên dễ xung đột vô ích. */
 const LINE_MERGED = new Set([".gitignore", ".gitattributes"]);
+/**
+ * Sổ ghi chép (yêu cầu, quy tắc nghiệp vụ, ADR): phần chữ là của template, dòng trong bảng là của dự án. Gộp ba bên
+ * hay xung đột vì dòng của dự án nằm sát tiêu đề bảng mà template vừa đổi; nên lấy bản mới rồi chèn lại các dòng.
+ */
+const REGISTERS = new Set(["docs/10-requirements-log.md", "docs/14-business-rules.md", "docs/decisions/README.md"]);
+const REGISTER_ROW = /^\|\s*(REQ|BR|ADR)-\d/;
+
+/** Bản mới của template, với các dòng sổ của dự án chèn ngay dưới dòng kẻ của bảng cuối (giữ thứ tự của dự án). */
+export function mergeRegister(mine, next) {
+  const lines = next.replace(/\n+$/, "").split("\n");
+  const templateRows = new Set(lines.filter((line) => REGISTER_ROW.test(line)));
+  const rows = mine.split("\n").filter((line) => REGISTER_ROW.test(line) && !templateRows.has(line));
+  if (!rows.length) return next;
+  const separator = lines.findLastIndex((line) => /^\|\s*:?-{3,}/.test(line));
+  if (separator === -1) return `${lines.join("\n")}\n\n${rows.join("\n")}\n`;
+  lines.splice(separator + 1, 0, ...rows);
+  return `${lines.join("\n")}\n`;
+}
+
 const fail = (message) => {
   throw new InitError(message);
 };
@@ -88,6 +111,12 @@ function mergeFile({ relative, project, baseOut, newOut }) {
   if (mine.equals(next)) return "same";
   // Template không đổi file này giữa hai phiên bản: phần khác là tùy biến của dự án, giữ nguyên.
   if (base?.equals(next)) return "same";
+  if (REGISTERS.has(relative)) {
+    const merged = mergeRegister(mine.toString("utf8"), next.toString("utf8"));
+    if (merged === mine.toString("utf8")) return "same";
+    writeFileSync(target, merged);
+    return "updated";
+  }
   if (LINE_MERGED.has(relative)) {
     const merged = appendMissingLines(mine.toString("utf8"), next.toString("utf8"));
     if (merged === mine.toString("utf8")) return "same";
@@ -118,6 +147,117 @@ function mergeFile({ relative, project, baseOut, newOut }) {
   return result.status === 0 ? "merged" : "conflict";
 }
 
+/** Ghi lại file văn bản qua `transform`; trả về true nếu nội dung đổi. File nhị phân bỏ qua. */
+function rewrite(file, transform) {
+  const buffer = readFileSync(file);
+  if (buffer.includes(0)) return false;
+  const text = buffer.toString("utf8");
+  const next = transform(text);
+  if (next === text) return false;
+  writeFileSync(file, next);
+  return true;
+}
+
+/**
+ * Dự án dựng từ bản template còn tên tiếng Việt (docs/10-nhat-ky-yeu-cau.md, skill dac-ta, mã YC/NV…): đổi sang tên
+ * mới theo renames.mjs, ở cả dự án lẫn bản template cũ đã dựng (baseOut), để gộp ba bên so cùng đường dẫn và cùng
+ * nội dung. File do template cung cấp đổi mọi tên; file riêng của dự án chỉ đổi đường dẫn đầy đủ và mã có số (tên ngắn
+ * như "bao-mat" có thể là route của app). Bản template cũ đã dùng tên mới thì không làm gì.
+ * @returns {{ moved: string[], edited: string[] }}
+ */
+export function migrateNames({ project, baseOut, meta }) {
+  const baseFiles = walk(baseOut).map(toPosix);
+  if (!baseFiles.some((file) => renamePath(file) !== file)) return migrateStatuses(project);
+
+  const templateOwned = new Set();
+  for (const file of baseFiles) {
+    const next = renamePath(file);
+    templateOwned.add(next);
+    if (next !== file) {
+      mkdirSync(path.dirname(path.join(baseOut, next)), { recursive: true });
+      renameSync(path.join(baseOut, file), path.join(baseOut, next));
+    }
+    rewrite(path.join(baseOut, next), renameTemplateText);
+  }
+
+  const tracked = () => git(["ls-files"], project).split("\n").filter(Boolean);
+  const moved = [];
+  for (const file of tracked()) {
+    const next = renamePath(file);
+    if (next === file || existsSync(path.join(project, next))) continue;
+    mkdirSync(path.dirname(path.join(project, next)), { recursive: true });
+    git(["mv", file, next], project);
+    moved.push(`${file} → ${next}`);
+  }
+  const edited = tracked().filter((file) =>
+    rewrite(path.join(project, file), templateOwned.has(file) ? renameTemplateText : renameProjectText),
+  );
+  if (meta.ownFiles) meta.ownFiles = meta.ownFiles.map(renamePath);
+  const statuses = migrateStatuses(project);
+  return { moved, edited: [...new Set([...edited, ...statuses.edited])] };
+}
+
+/**
+ * Trạng thái tiếng Việt trong bảng của dự án (docs/10, docs/14, bảng ADR) sang tiếng Anh. Chạy cả khi tên file đã mới:
+ * dự án cập nhật lên bản đã đổi tên nhưng chưa dịch vẫn còn trạng thái cũ. Không có trạng thái cũ thì không đổi gì.
+ */
+function migrateStatuses(project) {
+  const files = git(["ls-files"], project).split("\n").filter(Boolean);
+  const edited = files.filter((file) => rewrite(path.join(project, file), (text) => renameStatuses(file, text)));
+  return { moved: [], edited };
+}
+
+/** Tách một sổ lỗi dạng bảng ở `root` thành file <MÃ>.md. Trả về tên các file, rỗng nếu sổ không ở dạng bảng. */
+function splitBook(root, { page, dir }) {
+  const pageFile = path.join(root, page);
+  const target = path.join(root, dir);
+  // Đã có thư mục là đã chuyển rồi: dòng bảng còn sót (nếu có) do check-docs báo, không đụng tới.
+  if (!existsSync(pageFile) || existsSync(target)) return [];
+  const { entries, rest } = splitTables(readFileSync(pageFile, "utf8"));
+  if (!entries.length) return [];
+  mkdirSync(target, { recursive: true });
+  const names = new Set();
+  for (const { id, content } of entries) {
+    // Dự án lỡ đánh trùng mã: vẫn giữ đủ mỗi lỗi một file (W6-2.md), check-docs báo tên sai để đánh lại số.
+    let name = `${id}.md`;
+    for (let copy = 2; names.has(name); copy++) name = `${id}-${copy}.md`;
+    names.add(name);
+    writeFileSync(path.join(target, name), content);
+  }
+  writeFileSync(pageFile, rest);
+  return [...names];
+}
+
+/**
+ * Tách bảng ở cả bản template cũ đã dựng lẫn dự án, để từng lỗi được gộp ba bên như file thường: lỗi dự án tự thêm hay
+ * đã sửa giữ nguyên. Chạy sau migrateNames (sổ đã mang tên mới).
+ */
+function splitBooks({ project, baseOut, newOut, ownFiles }) {
+  for (const book of BOOKS) {
+    if (ownFiles.has(book.page) || !existsSync(path.join(newOut, book.dir))) continue;
+    const base = new Set(splitBook(baseOut, book));
+    if (!base.size) continue;
+    const mine = splitBook(project, book);
+    const own = mine.filter((name) => !base.has(name)).join(", ") || "không có";
+    console.log(`Tách ${book.page} thành ${mine.length} file trong ${book.dir}/ (dự án tự thêm: ${own})`);
+  }
+}
+
+/** Lỗi trong sổ mà dự án đã xóa (bản gốc có, dự án không): không thêm lại ở mỗi lần cập nhật. */
+const isDeletedEntry = ({ relative, project, baseOut }) =>
+  BOOKS.some(({ dir }) => relative.startsWith(`${dir}/`)) &&
+  existsSync(path.join(baseOut, relative)) &&
+  !existsSync(path.join(project, relative));
+
+function printMigration({ moved, edited }) {
+  if (!moved.length && !edited.length) return;
+  console.log(
+    `\nĐổi sang tên tiếng Anh (renames.mjs): ${moved.length} file đổi tên, ${edited.length} file sửa chỗ nhắc tên cũ.`,
+  );
+  for (const line of moved) console.log(`  ${line}`);
+  console.log("  Mã YC-/NV- trong code đã thành REQ-/BR-. Chạy lại scripts/protect-branches.mjs để đổi tên ruleset.");
+}
+
 function update({ target, from }) {
   const project = path.resolve(target);
   if (git(["status", "--porcelain"], project))
@@ -136,12 +276,15 @@ function update({ target, from }) {
     const newOut = path.join(work, "new");
     render({ templateDir: baseTemplate, meta, output: baseOut, project });
     render({ templateDir: TEMPLATE_ROOT, meta, output: newOut, project });
+    const migration = migrateNames({ project, baseOut, meta });
 
     const ownFiles = new Set(meta.ownFiles ?? []);
+    splitBooks({ project, baseOut, newOut, ownFiles });
     const files = new Set([...walk(baseOut), ...walk(newOut)].map(toPosix));
     const report = { added: [], updated: [], merged: [], conflict: [], removed: [] };
     for (const relative of [...files].sort()) {
       if (NEVER_MERGED.has(relative) || ownFiles.has(relative) || relative === ".empty") continue;
+      if (isDeletedEntry({ relative, project, baseOut })) continue;
       const kind = mergeFile({ relative, project, baseOut, newOut });
       if (kind !== "same") report[kind].push(relative);
     }
@@ -150,6 +293,7 @@ function update({ target, from }) {
     // Giữ thứ tự khóa như init ghi, để diff chỉ thấy đúng giá trị đổi.
     const ordered = { version: newMeta.version, tree: newMeta.tree, ...newMeta };
     writeFileSync(path.join(project, TEMPLATE_META_FILE), `${JSON.stringify(ordered, null, 2)}\n`);
+    printMigration(migration);
     printReport({ report, baseCommit, newCommit });
     printProjectChecks(project);
   } finally {
@@ -196,12 +340,16 @@ function printReport({ report, baseCommit, newCommit }) {
   console.log("\nTiếp theo: git diff → sửa xung đột → format → commands.check → commit.");
 }
 
-const { values } = parseArgs({ options: { target: { type: "string" }, from: { type: "string" } } });
-try {
-  if (!values.target) fail("Thiếu --target <thư mục dự án>.");
-  update({ target: values.target, from: values.from });
-} catch (error) {
-  if (!(error instanceof InitError)) throw error;
-  console.error(`${error.message}`);
-  process.exit(1);
+function main() {
+  const { values } = parseArgs({ options: { target: { type: "string" }, from: { type: "string" } } });
+  try {
+    if (!values.target) fail("Thiếu --target <thư mục dự án>.");
+    update({ target: values.target, from: values.from });
+  } catch (error) {
+    if (!(error instanceof InitError)) throw error;
+    console.error(`${error.message}`);
+    process.exit(1);
+  }
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
